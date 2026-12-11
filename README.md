@@ -1,91 +1,81 @@
-PanamaMatrix – Off-Heap Quantitative Pricing Engine
+Financial Calculations Module
 
-Project Overview
+1. Overview
 
-PanamaMatrix is a Java 25-based quantitative pricing engine designed to perform financial calculations using modern Java technologies. It combines financial pricing models, off-heap memory management, vector computation, and backend API integration.
+The Financial Calculations module is responsible for implementing financial option pricing models and calculating option sensitivities as part of the PanamaMatrix – Off-Heap Quantitative Pricing Engine.
 
-Objectives
+This module uses Java 25 to perform accurate financial calculations using analytical and simulation-based approaches.
 
-- Calculate European Call and Put option prices.
-- Implement Black-Scholes and Monte Carlo models.
-- Calculate option Greeks.
-- Explore efficient off-heap memory management.
-- Improve numerical computations using the Java Vector API.
-- Integrate Java with native C functions.
-- Develop REST APIs using Spring Boot.
-
-Technologies Used
+2. Technologies Used
 
 - Java 25
-- Project Panama (FFM API)
-- Arena API and MemorySegment API
-- Java Vector API
-- C Programming
+- Core Java
 - Black-Scholes Model
 - Monte Carlo Simulation
-- Spring Boot and REST APIs
-- Maven and JUnit
-- Postman and JMH
+- Java Math API
+- JUnit 5
 
-Project Modules
+3. Key Features
 
-1. Project Panama & Off-Heap Memory
+Black-Scholes Model
 
-Person 1
+- Calculate European Call option prices.
+- Calculate European Put option prices.
+- Process financial inputs such as stock price, strike price, time to expiry, interest rate, and volatility.
 
-- Develop "OffHeapMemoryManager".
-- Allocate and manage native memory.
-- Store, retrieve, and update financial data.
-- Implement safe memory cleanup.
+Monte Carlo Simulation
 
-2. Financial Calculations
+- Generate multiple possible future stock-price scenarios.
+- Calculate option payoffs.
+- Estimate option prices using simulation results.
 
-Person 2
+Option Greeks
 
-- Develop "BlackScholesService".
-- Implement Call and Put option pricing.
-- Develop Monte Carlo simulation.
-- Calculate Delta, Gamma, Vega, and Theta.
-- Perform unit testing using JUnit.
+Calculate the four major option sensitivities:
 
-3. Vector API & Native C Integration
+- Delta: Sensitivity to changes in stock price.
+- Gamma: Sensitivity of Delta to stock price.
+- Vega: Sensitivity to changes in volatility.
+- Theta: Sensitivity to the passage of time.
 
-Person 3
+4. Main Components
 
-- Develop "VectorMathEngine".
-- Implement vector addition and multiplication.
-- Compare normal and vectorized calculations.
-- Integrate native C functions with Java.
+Component| Responsibility
+"BlackScholesService"| Call and Put option pricing
+"MonteCarloService"| Simulation-based option pricing
+"OptionGreeks"| Greeks calculation
+JUnit Tests| Validate calculation results
 
-4. Spring Boot Backend & API Integration
+5. Input Parameters
 
-Person 4
+- Current Stock Price (S)
+- Strike Price (K)
+- Time to Expiry (T)
+- Risk-Free Interest Rate (r)
+- Volatility (σ)
+- Option Type (Call / Put)
 
-- Develop the Spring Boot application.
-- Create REST APIs for financial pricing.
-- Integrate the calculation modules.
-- Test APIs using Postman.
-- Perform performance benchmarking using JMH.
+6. Expected Output
 
-System Workflow
+The module is expected to return:
 
-1. Receive financial input data.
-2. Process pricing requests through the backend.
-3. Perform financial calculations.
-4. Utilize memory management and vector computation modules where required.
-5. Return pricing results through REST APIs.
-6. Test and validate application performance.
+- European Call option price.
+- European Put option price.
+- Monte Carlo estimated option price.
+- Delta, Gamma, Vega, and Theta values.
 
-Expected Outcome
+7. Testing
 
-A modular Java-based quantitative pricing engine that combines financial calculations, optimized numerical processing, native memory management, and backend API integration.
+JUnit 5 will be used to validate pricing calculations, test different input values, and verify expected results.
 
-Development Status
+8. Project Status
 
 Status: In Progress
 
-Individual modules are being developed and tested before final integration.
+The module is being developed and tested before integration with the PanamaMatrix backend.
 
 ---
 
-PanamaMatrix – Quantitative Finance Meets High-Performance Java Computing.
+Module: Financial Calculations
+Project: PanamaMatrix – Off-Heap Quantitative Pricing Engine
+Assigned Role: Person 2
