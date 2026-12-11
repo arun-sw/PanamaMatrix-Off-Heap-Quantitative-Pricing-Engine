@@ -1,0 +1,285 @@
+package com.panamamatrix.memory;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.Test;
+
+class OffHeapMemoryManagerTest {
+
+    @Test
+    void shouldAllocateNativeMemoryDynamicallyAndTrackUsage() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            assertFalse(manager.isClosed());
+            assertEquals(0L, manager.getTotalAllocatedBytes());
+            assertEquals(0, manager.getAllocationCount());
+
+            MemorySegment seg1 = manager.allocate(64L);
+            assertNotNull(seg1);
+            assertEquals(64L, seg1.byteSize());
+            assertEquals(0L, seg1.address() % OffHeapMemoryManager.DEFAULT_ALIGNMENT);
+
+            MemorySegment seg2 = manager.allocateDoubles(16L, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            assertEquals(128L, seg2.byteSize());
+            assertEquals(0L, seg2.address() % OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+
+            MemorySegment seg3 = manager.allocateInts(10L);
+            assertEquals(40L, seg3.byteSize());
+
+            MemorySegment seg4 = manager.allocateLongs(5L);
+            assertEquals(40L, seg4.byteSize());
+
+            assertEquals(272L, manager.getTotalAllocatedBytes());
+            assertEquals(4, manager.getAllocationCount());
+        }
+    }
+
+    @Test
+    void shouldRejectInvalidAllocationSizesAndAlignments() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            assertThrows(IllegalArgumentException.class, () -> manager.allocate(0L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocate(-64L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocate(64L, 0L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocate(64L, -8L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocate(64L, 3L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocate(64L, 12L));
+
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateDoubles(0L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateDoubles(4L, 4L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateDoubles(Long.MAX_VALUE / 4L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateInts(-1L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateLongs(Long.MAX_VALUE / 2L));
+        }
+
+        assertThrows(IllegalArgumentException.class, () -> new OffHeapMemoryManager(0L));
+        assertThrows(IllegalArgumentException.class, () -> new OffHeapMemoryManager(64L, 6L));
+        assertThrows(NullPointerException.class, () -> new OffHeapMemoryManager((OffHeapMemoryManager.AllocationScope) null));
+    }
+
+    @Test
+    void shouldWriteAndReadPrimitiveTypesAcrossMultipleOffsets() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager(64L)) {
+            // Interleave double (8B), int (4B), long (8B) at naturally aligned offsets
+            manager.writeDouble(0L, 152.75);
+            manager.writeDouble(8L, -0.000125);
+            manager.writeInt(16L, 500_000);
+            manager.writeInt(20L, Integer.MIN_VALUE);
+            manager.writeLong(24L, 9_876_543_210_123L);
+            manager.writeDouble(32L, Double.POSITIVE_INFINITY);
+            manager.writeDouble(40L, Double.NaN);
+            manager.writeLong(48L, Long.MAX_VALUE);
+            manager.writeInt(56L, Integer.MAX_VALUE);
+
+            assertEquals(152.75, manager.readDouble(0L));
+            assertEquals(-0.000125, manager.readDouble(8L));
+            assertEquals(500_000, manager.readInt(16L));
+            assertEquals(Integer.MIN_VALUE, manager.readInt(20L));
+            assertEquals(9_876_543_210_123L, manager.readLong(24L));
+            assertEquals(Double.POSITIVE_INFINITY, manager.readDouble(32L));
+            assertTrue(Double.isNaN(manager.readDouble(40L)));
+            assertEquals(Long.MAX_VALUE, manager.readLong(48L));
+            assertEquals(Integer.MAX_VALUE, manager.readInt(56L));
+        }
+    }
+
+    @Test
+    void shouldUpdateValuesInPlaceWithoutCorruptingNeighboringOffsets() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager(32L)) {
+            manager.writeDouble(0L, 100.0);
+            manager.writeDouble(8L, 0.25);
+            manager.writeInt(16L, 10_000);
+            manager.writeLong(24L, 42L);
+
+            manager.updateDouble(8L, 0.35);
+            manager.updateInt(16L, 250_000);
+            manager.updateLong(24L, 99L);
+
+            assertEquals(100.0, manager.readDouble(0L));
+            assertEquals(0.35, manager.readDouble(8L));
+            assertEquals(250_000, manager.readInt(16L));
+            assertEquals(99L, manager.readLong(24L));
+        }
+    }
+
+    @Test
+    void shouldSupportIndexedAccessorsAndBulkDoubleTransfers() {
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.confined()) {
+            MemorySegment doubles = manager.allocateDoubles(6L);
+            manager.writeDoubleAtIndex(doubles, 0L, 10.5);
+            manager.writeDoubleAtIndex(doubles, 5L, 60.5);
+            assertEquals(10.5, manager.readDoubleAtIndex(doubles, 0L));
+            assertEquals(60.5, manager.readDoubleAtIndex(doubles, 5L));
+
+            double[] batch = {101.1, 102.2, 103.3, 104.4};
+            manager.writeDoubles(doubles, ValueLayout.JAVA_DOUBLE.byteSize(), batch);
+            double[] readBack = new double[4];
+            manager.readDoubles(doubles, ValueLayout.JAVA_DOUBLE.byteSize(), readBack);
+            assertArrayEquals(batch, readBack);
+            assertEquals(10.5, manager.readDoubleAtIndex(doubles, 0L));
+            assertEquals(60.5, manager.readDoubleAtIndex(doubles, 5L));
+
+            MemorySegment ints = manager.allocateInts(3L);
+            manager.writeIntAtIndex(ints, 2L, 777);
+            assertEquals(777, manager.readIntAtIndex(ints, 2L));
+
+            MemorySegment longs = manager.allocateLongs(3L);
+            manager.writeLongAtIndex(longs, 1L, 123_456_789_012L);
+            assertEquals(123_456_789_012L, manager.readLongAtIndex(longs, 1L));
+        }
+    }
+
+    @Test
+    void shouldSupportZeroCopySlicingAndPrimaryReallocation() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager(32L)) {
+            manager.writeDouble(0L, 111.25);
+            manager.writeDouble(8L, 222.50);
+            manager.writeInt(16L, 42);
+
+            MemorySegment slice = manager.slice(8L, 16L);
+            assertEquals(16L, slice.byteSize());
+            assertEquals(222.50, manager.readDouble(slice, 0L));
+            assertEquals(42, manager.readInt(slice, 8L));
+
+            manager.updateDouble(slice, 0L, 333.75);
+            assertEquals(333.75, manager.readDouble(8L));
+
+            MemorySegment grown = manager.reallocatePrimary(64L, true);
+            assertEquals(64L, grown.byteSize());
+            assertEquals(111.25, manager.readDouble(0L));
+            assertEquals(333.75, manager.readDouble(8L));
+            assertEquals(42, manager.readInt(16L));
+
+            manager.writeDouble(56L, 999.0);
+            assertEquals(999.0, manager.readDouble(56L));
+
+            manager.zeroMemory();
+            assertEquals(0.0, manager.readDouble(0L));
+            assertEquals(0.0, manager.readDouble(56L));
+        }
+    }
+
+    @Test
+    void shouldRejectInvalidNegativeOutOfBoundsAndMisalignedOffsets() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager(24L)) {
+            // Negative offsets
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.writeDouble(-8L, 1.0));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.readInt(-4L));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.readLong(-8L));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> manager.readDoubleAtIndex(manager.getPrimarySegment(), -1L));
+
+            // Out-of-bounds offsets (boundary overflow)
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.writeDouble(24L, 1.0));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.writeDouble(20L, 1.0));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.readLong(20L));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.writeInt(24L, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.slice(16L, 16L));
+
+            // Misaligned offsets
+            assertThrows(IllegalArgumentException.class, () -> manager.writeDouble(4L, 1.0));
+            assertThrows(IllegalArgumentException.class, () -> manager.readLong(4L));
+            assertThrows(IllegalArgumentException.class, () -> manager.writeInt(2L, 10));
+
+            // Null / foreign segment rejection
+            assertThrows(NullPointerException.class, () -> manager.writeDouble(null, 0L, 1.0));
+            try (OffHeapMemoryManager other = new OffHeapMemoryManager(16L)) {
+                MemorySegment foreignSegment = other.getPrimarySegment();
+                assertThrows(IllegalArgumentException.class, () -> manager.readDouble(foreignSegment, 0L));
+            }
+        }
+    }
+
+    @Test
+    void shouldRejectPrimaryOperationsWhenNoSegmentAllocated() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager()) {
+            assertThrows(IllegalStateException.class, manager::getPrimarySegment);
+            assertThrows(IllegalStateException.class, () -> manager.writeDouble(0L, 1.0));
+            assertThrows(IllegalStateException.class, () -> manager.readInt(0L));
+        }
+    }
+
+    @Test
+    void shouldReleaseMemorySafelyAndRejectAccessAfterClosing() {
+        OffHeapMemoryManager manager = new OffHeapMemoryManager(32L);
+        MemorySegment segment = manager.getPrimarySegment();
+        manager.writeDouble(0L, 42.5);
+        assertEquals(42.5, manager.readDouble(0L));
+        assertFalse(manager.isClosed());
+
+        manager.close();
+        assertTrue(manager.isClosed());
+        assertFalse(segment.scope().isAlive());
+
+        // Idempotent close must not throw
+        assertDoesNotThrow(manager::close);
+
+        // All operations after close must throw IllegalStateException
+        assertThrows(IllegalStateException.class, () -> manager.allocate(16L));
+        assertThrows(IllegalStateException.class, () -> manager.allocateDoubles(4L));
+        assertThrows(IllegalStateException.class, () -> manager.writeDouble(0L, 1.0));
+        assertThrows(IllegalStateException.class, () -> manager.readDouble(0L));
+        assertThrows(IllegalStateException.class, () -> manager.updateDouble(0L, 2.0));
+        assertThrows(IllegalStateException.class, () -> manager.writeInt(0L, 1));
+        assertThrows(IllegalStateException.class, () -> manager.readInt(0L));
+        assertThrows(IllegalStateException.class, () -> manager.updateInt(0L, 2));
+        assertThrows(IllegalStateException.class, () -> manager.writeLong(0L, 1L));
+        assertThrows(IllegalStateException.class, () -> manager.readLong(0L));
+        assertThrows(IllegalStateException.class, () -> manager.updateLong(0L, 2L));
+        assertThrows(IllegalStateException.class, () -> manager.readDouble(segment, 0L));
+        assertThrows(IllegalStateException.class, () -> manager.slice(0L, 8L));
+        assertThrows(IllegalStateException.class, manager::getPrimarySegment);
+        assertThrows(IllegalStateException.class, manager::zeroMemory);
+        assertThrows(IllegalStateException.class, () -> manager.reallocatePrimary(64L, false));
+    }
+
+    @Test
+    void shouldSupportSharedArenaAcrossThreads() throws Exception {
+        int workerCount = 4;
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.shared(workerCount * Double.BYTES);
+                ExecutorService executor = Executors.newFixedThreadPool(workerCount)) {
+
+            MemorySegment sharedSegment = manager.getPrimarySegment();
+            CountDownLatch startGate = new CountDownLatch(1);
+            Future<?>[] futures = new Future<?>[workerCount];
+
+            for (int i = 0; i < workerCount; i++) {
+                final int index = i;
+                futures[i] = executor.submit(() -> {
+                    startGate.await();
+                    manager.writeDoubleAtIndex(sharedSegment, index, (index + 1) * 111.5);
+                    return null;
+                });
+            }
+
+            startGate.countDown();
+            for (Future<?> future : futures) {
+                future.get();
+            }
+
+            for (int i = 0; i < workerCount; i++) {
+                assertEquals((i + 1) * 111.5, manager.readDoubleAtIndex(sharedSegment, i));
+            }
+        }
+    }
+
+    @Test
+    void shouldAlignOffsetsCorrectly() {
+        assertEquals(0L, OffHeapMemoryManager.alignUp(0L, 8L));
+        assertEquals(8L, OffHeapMemoryManager.alignUp(1L, 8L));
+        assertEquals(48L, OffHeapMemoryManager.alignUp(44L, 8L));
+        assertEquals(64L, OffHeapMemoryManager.alignUp(48L, 64L));
+        assertThrows(IllegalArgumentException.class, () -> OffHeapMemoryManager.alignUp(-1L, 8L));
+        assertThrows(IllegalArgumentException.class, () -> OffHeapMemoryManager.alignUp(8L, 6L));
+    }
+}

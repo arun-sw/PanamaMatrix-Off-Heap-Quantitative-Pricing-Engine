@@ -1,0 +1,28 @@
+# Compiled output
+target/
+*.class
+
+# Package files
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS / logs
+.DS_Store
+Thumbs.db
+hs_err_pid*.log
+*.log
