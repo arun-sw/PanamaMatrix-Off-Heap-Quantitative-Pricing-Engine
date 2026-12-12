@@ -1,0 +1,8 @@
+target/
+*.dll
+*.so
+*.dylib
+*.o
+*.class
+.idea/
+.vscode/

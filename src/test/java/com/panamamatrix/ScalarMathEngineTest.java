@@ -1,0 +1,3 @@
+package com.panamamatrix;
+import com.panamamatrix.vector.*;import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;
+class ScalarMathEngineTest {@Test void operations(){float[]a={1,2},b={3,4};assertArrayEquals(new float[]{4,6},ScalarMathEngine.add(a,b));assertArrayEquals(new float[]{-2,-2},ScalarMathEngine.subtract(a,b));assertArrayEquals(new float[]{3,8},ScalarMathEngine.multiply(a,b));assertEquals(11,ScalarMathEngine.dot(a,b));} @Test void invalid(){assertThrows(IllegalArgumentException.class,()->ScalarMathEngine.add(null,new float[0]));assertThrows(IllegalArgumentException.class,()->ScalarMathEngine.add(new float[0],new float[1]));}}
