@@ -282,4 +282,43 @@ class OffHeapMemoryManagerTest {
         assertThrows(IllegalArgumentException.class, () -> OffHeapMemoryManager.alignUp(-1L, 8L));
         assertThrows(IllegalArgumentException.class, () -> OffHeapMemoryManager.alignUp(8L, 6L));
     }
+
+    @Test
+    void shouldSupportRecordAllocationsBulkIntLongTransfersAndSegmentCopy() {
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.confined()) {
+            MemorySegment records = manager.allocateRecords(4L, 24L, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            assertEquals(96L, records.byteSize());
+            assertEquals(0L, records.address() % OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+
+            long offset = OffHeapMemoryManager.recordByteOffset(2L, 24L, 8L);
+            assertEquals(56L, offset);
+            manager.writeDouble(records, offset, 314.15);
+            assertEquals(314.15, manager.readDouble(records, 56L));
+
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> OffHeapMemoryManager.recordByteOffset(-1L, 24L, 0L));
+            assertThrows(IllegalArgumentException.class,
+                    () -> OffHeapMemoryManager.recordByteOffset(1L, 24L, 24L));
+
+            MemorySegment intSeg = manager.allocateInts(4L, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            int[] intSrc = {10, 20, 30, 40};
+            manager.writeInts(intSeg, 0L, intSrc);
+            int[] intDst = new int[4];
+            manager.readInts(intSeg, 0L, intDst);
+            assertArrayEquals(intSrc, intDst);
+
+            MemorySegment longSeg = manager.allocateLongs(3L, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            long[] longSrc = {1_000_000_000_001L, 2_000_000_000_002L, 3_000_000_000_003L};
+            manager.writeLongs(longSeg, 0L, longSrc);
+            long[] longDst = new long[3];
+            manager.readLongs(longSeg, 0L, longDst);
+            assertArrayEquals(longSrc, longDst);
+
+            MemorySegment longCopy = manager.allocateLongs(3L);
+            manager.copySegment(longSeg, 0L, longCopy, 0L, 24L);
+            long[] copied = new long[3];
+            manager.readLongs(longCopy, 0L, copied);
+            assertArrayEquals(longSrc, copied);
+        }
+    }
 }

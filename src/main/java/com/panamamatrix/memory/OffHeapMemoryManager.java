@@ -28,6 +28,18 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>All primitive operations use {@link ByteOrder#nativeOrder()} layouts
  * ({@link ValueLayout#JAVA_DOUBLE}, {@link ValueLayout#JAVA_INT}, {@link ValueLayout#JAVA_LONG})
  * and enforce natural alignment and strict boundary checks prior to accessing native memory.
+ *
+ * <h2>Thread-Safety Guarantees</h2>
+ * <ul>
+ *   <li>{@link AllocationScope#CONFINED}: Single-thread ownership enforced at runtime by
+ *       {@link Arena#ofConfined()}. Accessing or closing from another thread throws
+ *       {@link java.lang.foreign.WrongThreadException}.</li>
+ *   <li>{@link AllocationScope#SHARED}: Allocations, allocation accounting, and {@link #close()}
+ *       are thread-safe. Concurrent reads and writes across threads are safe <em>only when
+ *       operating on disjoint byte offsets or disjoint slices</em>; concurrent writes to
+ *       overlapping offsets require external synchronization, as plain {@link MemorySegment}
+ *       accesses are non-atomic.</li>
+ * </ul>
  */
 public final class OffHeapMemoryManager implements AutoCloseable {
 
@@ -236,11 +248,7 @@ public final class OffHeapMemoryManager implements AutoCloseable {
      */
     public MemorySegment allocateDoubles(long elementCount, long byteAlignment) {
         validatePositiveSize(elementCount, "Element count");
-        if (byteAlignment < ValueLayout.JAVA_DOUBLE.byteAlignment()) {
-            throw new IllegalArgumentException(
-                    "Alignment for double array must be at least "
-                            + ValueLayout.JAVA_DOUBLE.byteAlignment() + " bytes, got: " + byteAlignment);
-        }
+        validateMinimumAlignment(byteAlignment, ValueLayout.JAVA_DOUBLE);
         long byteSize = checkedMultiply(elementCount, ValueLayout.JAVA_DOUBLE.byteSize());
         return allocate(byteSize, byteAlignment);
     }
@@ -253,9 +261,23 @@ public final class OffHeapMemoryManager implements AutoCloseable {
      * @return the newly allocated {@link MemorySegment}
      */
     public MemorySegment allocateInts(long elementCount) {
+        return allocateInts(elementCount, ValueLayout.JAVA_INT.byteAlignment());
+    }
+
+    /**
+     * Allocates a native segment sized to hold {@code elementCount} {@code int} values with
+     * explicit byte alignment (for example, {@link #CACHE_LINE_ALIGNMENT} for SIMD Vector API).
+     *
+     * @param elementCount  number of {@code int} elements; must be positive
+     * @param byteAlignment alignment in bytes; must be at least
+     *                      {@link ValueLayout#JAVA_INT}'s alignment and a power of two
+     * @return the newly allocated {@link MemorySegment}
+     */
+    public MemorySegment allocateInts(long elementCount, long byteAlignment) {
         validatePositiveSize(elementCount, "Element count");
+        validateMinimumAlignment(byteAlignment, ValueLayout.JAVA_INT);
         long byteSize = checkedMultiply(elementCount, ValueLayout.JAVA_INT.byteSize());
-        return allocate(byteSize, ValueLayout.JAVA_INT.byteAlignment());
+        return allocate(byteSize, byteAlignment);
     }
 
     /**
@@ -266,9 +288,52 @@ public final class OffHeapMemoryManager implements AutoCloseable {
      * @return the newly allocated {@link MemorySegment}
      */
     public MemorySegment allocateLongs(long elementCount) {
+        return allocateLongs(elementCount, ValueLayout.JAVA_LONG.byteAlignment());
+    }
+
+    /**
+     * Allocates a native segment sized to hold {@code elementCount} {@code long} values with
+     * explicit byte alignment.
+     *
+     * @param elementCount  number of {@code long} elements; must be positive
+     * @param byteAlignment alignment in bytes; must be at least
+     *                      {@link ValueLayout#JAVA_LONG}'s alignment and a power of two
+     * @return the newly allocated {@link MemorySegment}
+     */
+    public MemorySegment allocateLongs(long elementCount, long byteAlignment) {
         validatePositiveSize(elementCount, "Element count");
+        validateMinimumAlignment(byteAlignment, ValueLayout.JAVA_LONG);
         long byteSize = checkedMultiply(elementCount, ValueLayout.JAVA_LONG.byteSize());
-        return allocate(byteSize, ValueLayout.JAVA_LONG.byteAlignment());
+        return allocate(byteSize, byteAlignment);
+    }
+
+    /**
+     * Allocates a native segment sized for {@code recordCount} fixed-stride records using
+     * {@link #DEFAULT_ALIGNMENT}.
+     *
+     * @param recordCount       number of records; must be positive
+     * @param recordStrideBytes size of each record in bytes; must be positive
+     * @return the newly allocated {@link MemorySegment}
+     */
+    public MemorySegment allocateRecords(long recordCount, long recordStrideBytes) {
+        return allocateRecords(recordCount, recordStrideBytes, DEFAULT_ALIGNMENT);
+    }
+
+    /**
+     * Allocates a native segment sized for {@code recordCount} fixed-stride records with the
+     * specified alignment.
+     *
+     * @param recordCount       number of records; must be positive
+     * @param recordStrideBytes size of each record in bytes; must be positive
+     * @param byteAlignment     alignment in bytes; must be a positive power of two
+     * @return the newly allocated {@link MemorySegment}
+     */
+    public MemorySegment allocateRecords(
+            long recordCount, long recordStrideBytes, long byteAlignment) {
+        validatePositiveSize(recordCount, "Record count");
+        validatePositiveSize(recordStrideBytes, "Record stride");
+        long totalBytes = checkedMultiply(recordCount, recordStrideBytes);
+        return allocate(totalBytes, byteAlignment);
     }
 
     /**
@@ -574,6 +639,127 @@ public final class OffHeapMemoryManager implements AutoCloseable {
     }
 
     /**
+     * Copies all elements of {@code source} into {@code segment} starting at {@code byteOffset}.
+     */
+    public void writeInts(MemorySegment segment, long byteOffset, int[] source) {
+        Objects.requireNonNull(source, "Source array must not be null");
+        writeInts(segment, byteOffset, source, 0, source.length);
+    }
+
+    /**
+     * Copies {@code length} {@code int} values from {@code source[sourceIndex..]} into
+     * {@code segment} starting at {@code byteOffset}.
+     */
+    public void writeInts(
+            MemorySegment segment, long byteOffset, int[] source, int sourceIndex, int length) {
+        Objects.requireNonNull(source, "Source array must not be null");
+        validateArrayRange(source.length, sourceIndex, length);
+        long byteLength = checkedMultiply(length, ValueLayout.JAVA_INT.byteSize());
+        validateBulkAccess(segment, byteOffset, byteLength, ValueLayout.JAVA_INT);
+        if (length > 0) {
+            MemorySegment.copy(source, sourceIndex, segment, ValueLayout.JAVA_INT, byteOffset, length);
+        }
+    }
+
+    /**
+     * Copies {@code destination.length} {@code int} values from {@code segment} starting at
+     * {@code byteOffset} into {@code destination}.
+     */
+    public void readInts(MemorySegment segment, long byteOffset, int[] destination) {
+        Objects.requireNonNull(destination, "Destination array must not be null");
+        readInts(segment, byteOffset, destination, 0, destination.length);
+    }
+
+    /**
+     * Copies {@code length} {@code int} values from {@code segment} starting at
+     * {@code byteOffset} into {@code destination[destinationIndex..]}.
+     */
+    public void readInts(
+            MemorySegment segment, long byteOffset, int[] destination, int destinationIndex, int length) {
+        Objects.requireNonNull(destination, "Destination array must not be null");
+        validateArrayRange(destination.length, destinationIndex, length);
+        long byteLength = checkedMultiply(length, ValueLayout.JAVA_INT.byteSize());
+        validateBulkAccess(segment, byteOffset, byteLength, ValueLayout.JAVA_INT);
+        if (length > 0) {
+            MemorySegment.copy(segment, ValueLayout.JAVA_INT, byteOffset, destination, destinationIndex, length);
+        }
+    }
+
+    /**
+     * Copies all elements of {@code source} into {@code segment} starting at {@code byteOffset}.
+     */
+    public void writeLongs(MemorySegment segment, long byteOffset, long[] source) {
+        Objects.requireNonNull(source, "Source array must not be null");
+        writeLongs(segment, byteOffset, source, 0, source.length);
+    }
+
+    /**
+     * Copies {@code length} {@code long} values from {@code source[sourceIndex..]} into
+     * {@code segment} starting at {@code byteOffset}.
+     */
+    public void writeLongs(
+            MemorySegment segment, long byteOffset, long[] source, int sourceIndex, int length) {
+        Objects.requireNonNull(source, "Source array must not be null");
+        validateArrayRange(source.length, sourceIndex, length);
+        long byteLength = checkedMultiply(length, ValueLayout.JAVA_LONG.byteSize());
+        validateBulkAccess(segment, byteOffset, byteLength, ValueLayout.JAVA_LONG);
+        if (length > 0) {
+            MemorySegment.copy(source, sourceIndex, segment, ValueLayout.JAVA_LONG, byteOffset, length);
+        }
+    }
+
+    /**
+     * Copies {@code destination.length} {@code long} values from {@code segment} starting at
+     * {@code byteOffset} into {@code destination}.
+     */
+    public void readLongs(MemorySegment segment, long byteOffset, long[] destination) {
+        Objects.requireNonNull(destination, "Destination array must not be null");
+        readLongs(segment, byteOffset, destination, 0, destination.length);
+    }
+
+    /**
+     * Copies {@code length} {@code long} values from {@code segment} starting at
+     * {@code byteOffset} into {@code destination[destinationIndex..]}.
+     */
+    public void readLongs(
+            MemorySegment segment, long byteOffset, long[] destination, int destinationIndex, int length) {
+        Objects.requireNonNull(destination, "Destination array must not be null");
+        validateArrayRange(destination.length, destinationIndex, length);
+        long byteLength = checkedMultiply(length, ValueLayout.JAVA_LONG.byteSize());
+        validateBulkAccess(segment, byteOffset, byteLength, ValueLayout.JAVA_LONG);
+        if (length > 0) {
+            MemorySegment.copy(segment, ValueLayout.JAVA_LONG, byteOffset, destination, destinationIndex, length);
+        }
+    }
+
+    /**
+     * Copies {@code byteLength} bytes between two segments owned by this manager.
+     *
+     * @param source            source segment owned by this manager
+     * @param sourceOffset      starting byte offset in {@code source}
+     * @param destination       destination segment owned by this manager
+     * @param destinationOffset starting byte offset in {@code destination}
+     * @param byteLength        number of bytes to copy; must be non-negative
+     */
+    public void copySegment(
+            MemorySegment source,
+            long sourceOffset,
+            MemorySegment destination,
+            long destinationOffset,
+            long byteLength) {
+        ensureSegmentAccessible(source);
+        ensureSegmentAccessible(destination);
+        if (byteLength < 0L) {
+            throw new IllegalArgumentException("Copy byte length must be non-negative, got: " + byteLength);
+        }
+        validateBounds(source, sourceOffset, byteLength);
+        validateBounds(destination, destinationOffset, byteLength);
+        if (byteLength > 0L) {
+            MemorySegment.copy(source, sourceOffset, destination, destinationOffset, byteLength);
+        }
+    }
+
+    /**
      * Zeroes all bytes in the given {@code segment}.
      */
     public void zeroMemory(MemorySegment segment) {
@@ -609,6 +795,33 @@ public final class OffHeapMemoryManager implements AutoCloseable {
             throw new IllegalArgumentException("Aligned offset overflows long for offset: " + byteOffset);
         }
         return (byteOffset + mask) & ~mask;
+    }
+
+    /**
+     * Computes the byte offset of a field within a fixed-stride record array with overflow
+     * validation.
+     *
+     * @param recordIndex       zero-based record index; must be non-negative
+     * @param recordStrideBytes byte size of each record; must be positive
+     * @param fieldOffset       byte offset of the field inside a record; must be non-negative
+     * @return computed byte offset {@code recordIndex * recordStrideBytes + fieldOffset}
+     */
+    public static long recordByteOffset(long recordIndex, long recordStrideBytes, long fieldOffset) {
+        if (recordIndex < 0L) {
+            throw new IndexOutOfBoundsException("Record index must be non-negative, got: " + recordIndex);
+        }
+        validatePositiveSize(recordStrideBytes, "Record stride");
+        if (fieldOffset < 0L || fieldOffset >= recordStrideBytes) {
+            throw new IllegalArgumentException(
+                    "Field offset must be within [0, " + recordStrideBytes + "), got: " + fieldOffset);
+        }
+        long baseOffset = checkedMultiply(recordIndex, recordStrideBytes);
+        try {
+            return Math.addExact(baseOffset, fieldOffset);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException(
+                    "Record byte offset overflows 64-bit integer: " + baseOffset + " + " + fieldOffset, e);
+        }
     }
 
     /**
@@ -752,6 +965,14 @@ public final class OffHeapMemoryManager implements AutoCloseable {
         if (byteAlignment <= 0L || (byteAlignment & (byteAlignment - 1L)) != 0L) {
             throw new IllegalArgumentException(
                     "Byte alignment must be a positive power of two, got: " + byteAlignment);
+        }
+    }
+
+    private static void validateMinimumAlignment(long byteAlignment, ValueLayout layout) {
+        if (byteAlignment < layout.byteAlignment()) {
+            throw new IllegalArgumentException(
+                    "Alignment for " + layout + " must be at least "
+                            + layout.byteAlignment() + " bytes, got: " + byteAlignment);
         }
     }
 
