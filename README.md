@@ -175,6 +175,6 @@ Developed reusable off-heap memory infrastructure and supporting market data and
 
 Add the project's agreed license here.
 
----
+-----
 
 **PanamaMatrix – Exploring High-Performance Financial Computing with Modern Java.**
