@@ -136,19 +136,23 @@ Application entry points and execution commands will be documented as the pricin
 
 ## Testing
 
-The Person 1 Off-Heap Memory Management module currently has automated tests covering:
+The Person 1 Off-Heap Memory Management module includes automated tests covering:
 
-- Core memory management.
-- Financial memory examples.
-- Market data storage.
-- Options data storage.
-- NSE integration example.
+- Core off-heap memory allocation and management.
+- Primitive data read, write, and update operations.
+- Double, integer, and float data support.
+- Memory alignment and boundary validation.
+- Memory lifecycle management and resource cleanup.
+- Float-specific operations with corresponding JUnit tests.
 
-**Latest local test result:**
-- Tests executed: 24
-- Failures: 0
-- Errors: 0
-- Build status: SUCCESS
+**Build Verification:**
+- Java 25 compilation.
+- Maven clean compile.
+- Compiler warnings treated as errors using `-Xlint:all -Werror`.
+
+**Additional Verification:**
+
+A standalone 2 GiB native memory allocation verification is used to validate large memory allocation, read/write operations across different memory offsets, and memory accessibility after Arena closure.
 
 ## Team Contributions
 
@@ -161,7 +165,25 @@ The project is developed collaboratively, with responsibilities divided across i
 
 ### Person 1 – Off-Heap Memory Management
 
-Developed reusable off-heap memory infrastructure and supporting market data and options storage components using Java Project Panama.
+Responsible for developing the off-heap memory management infrastructure using Java 25 and Project Panama's Foreign Function & Memory (FFM) API.
+
+**Implementation Highlights:**
+
+- Native memory allocation using `Arena` and `MemorySegment`.
+- Primitive data support for `double`, `int`, `long`, and `float`.
+- Read, write, and update operations for primitive data types.
+- Memory alignment and boundary validation.
+- Memory lifecycle management and safe resource cleanup.
+- Float-specific memory operations with corresponding JUnit tests.
+- Reusable memory infrastructure for financial market data and options storage components.
+
+**Technologies:**
+- Java 25
+- Project Panama
+- Foreign Function & Memory API
+- Arena API
+- MemorySegment
+- JUnit
 
 ## Project Goals
 
