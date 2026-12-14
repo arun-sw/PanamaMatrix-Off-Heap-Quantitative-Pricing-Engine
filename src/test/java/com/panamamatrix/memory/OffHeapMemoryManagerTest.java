@@ -321,4 +321,114 @@ class OffHeapMemoryManagerTest {
             assertArrayEquals(longSrc, copied);
         }
     }
+
+    @Test
+    void shouldAllocateReadWriteAndUpdateFloatValues() {
+        try (OffHeapMemoryManager manager = new OffHeapMemoryManager(32L)) {
+            manager.writeFloat(0L, 185.25f);
+            manager.writeFloat(4L, -0.00125f);
+            manager.writeFloat(8L, Float.POSITIVE_INFINITY);
+            manager.writeFloat(12L, Float.NaN);
+            manager.writeFloat(16L, Float.MAX_VALUE);
+
+            assertEquals(185.25f, manager.readFloat(0L));
+            assertEquals(-0.00125f, manager.readFloat(4L));
+            assertEquals(Float.POSITIVE_INFINITY, manager.readFloat(8L));
+            assertTrue(Float.isNaN(manager.readFloat(12L)));
+            assertEquals(Float.MAX_VALUE, manager.readFloat(16L));
+
+            manager.updateFloat(4L, 0.265f);
+            assertEquals(185.25f, manager.readFloat(0L));
+            assertEquals(0.265f, manager.readFloat(4L));
+            assertEquals(Float.POSITIVE_INFINITY, manager.readFloat(8L));
+        }
+
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.confined()) {
+            MemorySegment floats = manager.allocateFloats(6L, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            assertEquals(24L, floats.byteSize());
+            assertEquals(0L, floats.address() % OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            assertEquals(24L, manager.getTotalAllocatedBytes());
+
+            manager.writeFloatAtIndex(floats, 0L, 12.5f);
+            manager.writeFloatAtIndex(floats, 5L, 99.75f);
+            assertEquals(12.5f, manager.readFloatAtIndex(floats, 0L));
+            assertEquals(99.75f, manager.readFloatAtIndex(floats, 5L));
+
+            manager.updateFloat(floats, ValueLayout.JAVA_FLOAT.byteSize() * 5L, 105.5f);
+            assertEquals(105.5f, manager.readFloatAtIndex(floats, 5L));
+
+            float[] batch = {1.25f, 2.5f, 3.75f, 5.0f};
+            manager.writeFloats(floats, ValueLayout.JAVA_FLOAT.byteSize(), batch);
+            float[] readBack = new float[4];
+            manager.readFloats(floats, ValueLayout.JAVA_FLOAT.byteSize(), readBack);
+            assertArrayEquals(batch, readBack);
+            assertEquals(12.5f, manager.readFloatAtIndex(floats, 0L));
+            assertEquals(105.5f, manager.readFloatAtIndex(floats, 5L));
+
+            float[] partialRead = new float[5];
+            manager.writeFloats(floats, 8L, batch, 1, 2);
+            manager.readFloats(floats, 8L, partialRead, 2, 2);
+            assertEquals(2.5f, partialRead[2]);
+            assertEquals(3.75f, partialRead[3]);
+            assertDoesNotThrow(() -> manager.writeFloats(floats, 0L, batch, 0, 0));
+            assertDoesNotThrow(() -> manager.readFloats(floats, 0L, partialRead, 0, 0));
+        }
+    }
+
+    @Test
+    void shouldValidateFloatBoundariesInvalidAccessAndLifecycle() {
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.confined()) {
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateFloats(0L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateFloats(-4L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateFloats(4L, 2L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateFloats(4L, 6L));
+            assertThrows(IllegalArgumentException.class, () -> manager.allocateFloats(Long.MAX_VALUE / 2L));
+
+            MemorySegment floats = manager.allocateFloats(4L);
+
+            // Out-of-bounds and negative offsets
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.writeFloat(floats, -4L, 1.0f));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.readFloat(floats, 16L));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.writeFloat(floats, 14L, 1.0f));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.readFloatAtIndex(floats, -1L));
+            assertThrows(IndexOutOfBoundsException.class, () -> manager.writeFloatAtIndex(floats, 4L, 1.0f));
+
+            // Misaligned offsets for 4-byte JAVA_FLOAT
+            assertThrows(IllegalArgumentException.class, () -> manager.writeFloat(floats, 2L, 1.0f));
+            assertThrows(IllegalArgumentException.class, () -> manager.readFloat(floats, 1L));
+            assertThrows(IllegalArgumentException.class,
+                    () -> manager.writeFloats(floats, 2L, new float[] {1.0f, 2.0f}));
+
+            // Null and invalid array range
+            assertThrows(NullPointerException.class, () -> manager.writeFloats(floats, 0L, null));
+            assertThrows(NullPointerException.class, () -> manager.readFloats(floats, 0L, null));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> manager.writeFloats(floats, 0L, new float[] {1.0f}, 0, 2));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> manager.writeFloats(floats, 0L, new float[] {1.0f, 2.0f, 3.0f, 4.0f, 5.0f}));
+
+            // Foreign segment rejection
+            try (OffHeapMemoryManager other = OffHeapMemoryManager.confined()) {
+                MemorySegment foreign = other.allocateFloats(2L);
+                assertThrows(IllegalArgumentException.class, () -> manager.readFloat(foreign, 0L));
+            }
+        }
+
+        OffHeapMemoryManager closedManager = OffHeapMemoryManager.confined(16L);
+        MemorySegment segment = closedManager.getPrimarySegment();
+        closedManager.writeFloat(0L, 7.5f);
+        assertEquals(7.5f, closedManager.readFloat(0L));
+        closedManager.close();
+
+        assertThrows(IllegalStateException.class, () -> closedManager.allocateFloats(4L));
+        assertThrows(IllegalStateException.class, () -> closedManager.writeFloat(0L, 1.0f));
+        assertThrows(IllegalStateException.class, () -> closedManager.readFloat(0L));
+        assertThrows(IllegalStateException.class, () -> closedManager.updateFloat(0L, 2.0f));
+        assertThrows(IllegalStateException.class, () -> closedManager.writeFloatAtIndex(segment, 0L, 1.0f));
+        assertThrows(IllegalStateException.class, () -> closedManager.readFloatAtIndex(segment, 0L));
+        assertThrows(IllegalStateException.class,
+                () -> closedManager.writeFloats(segment, 0L, new float[] {1.0f}));
+        assertThrows(IllegalStateException.class,
+                () -> closedManager.readFloats(segment, 0L, new float[1]));
+    }
 }

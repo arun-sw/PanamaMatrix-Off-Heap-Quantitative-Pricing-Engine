@@ -20,13 +20,14 @@ import java.util.concurrent.atomic.AtomicLong;
  *   <li>Deterministic native memory allocation and release via {@link AutoCloseable}.</li>
  *   <li>Confined (single-thread, zero-synchronization) and shared (multi-thread) arenas.</li>
  *   <li>Validated, naturally aligned read, write, and in-place update operations for
- *       {@code double}, {@code int}, and {@code long} values.</li>
+ *       {@code double}, {@code float}, {@code int}, and {@code long} values.</li>
  *   <li>Zero-copy {@link MemorySegment} access and slicing for direct Vector API consumption.</li>
  *   <li>Bulk primitive array transfers backed by {@link MemorySegment#copy}.</li>
  * </ul>
  *
  * <p>All primitive operations use {@link ByteOrder#nativeOrder()} layouts
- * ({@link ValueLayout#JAVA_DOUBLE}, {@link ValueLayout#JAVA_INT}, {@link ValueLayout#JAVA_LONG})
+ * ({@link ValueLayout#JAVA_DOUBLE}, {@link ValueLayout#JAVA_FLOAT}, {@link ValueLayout#JAVA_INT},
+ * {@link ValueLayout#JAVA_LONG})
  * and enforce natural alignment and strict boundary checks prior to accessing native memory.
  *
  * <h2>Thread-Safety Guarantees</h2>
@@ -254,6 +255,33 @@ public final class OffHeapMemoryManager implements AutoCloseable {
     }
 
     /**
+     * Allocates a native segment sized to hold {@code elementCount} {@code float} values with
+     * {@link ValueLayout#JAVA_FLOAT} alignment.
+     *
+     * @param elementCount number of {@code float} elements; must be positive
+     * @return the newly allocated {@link MemorySegment}
+     */
+    public MemorySegment allocateFloats(long elementCount) {
+        return allocateFloats(elementCount, ValueLayout.JAVA_FLOAT.byteAlignment());
+    }
+
+    /**
+     * Allocates a native segment sized to hold {@code elementCount} {@code float} values with
+     * explicit byte alignment (for example, {@link #CACHE_LINE_ALIGNMENT} for SIMD Vector API).
+     *
+     * @param elementCount  number of {@code float} elements; must be positive
+     * @param byteAlignment alignment in bytes; must be at least
+     *                      {@link ValueLayout#JAVA_FLOAT}'s alignment and a power of two
+     * @return the newly allocated {@link MemorySegment}
+     */
+    public MemorySegment allocateFloats(long elementCount, long byteAlignment) {
+        validatePositiveSize(elementCount, "Element count");
+        validateMinimumAlignment(byteAlignment, ValueLayout.JAVA_FLOAT);
+        long byteSize = checkedMultiply(elementCount, ValueLayout.JAVA_FLOAT.byteSize());
+        return allocate(byteSize, byteAlignment);
+    }
+
+    /**
      * Allocates a native segment sized to hold {@code elementCount} {@code int} values with
      * {@link ValueLayout#JAVA_INT} alignment.
      *
@@ -427,6 +455,27 @@ public final class OffHeapMemoryManager implements AutoCloseable {
     }
 
     /**
+     * Writes a {@code float} at {@code byteOffset} in the primary segment.
+     */
+    public void writeFloat(long byteOffset, float value) {
+        writeFloat(requirePrimarySegment(), byteOffset, value);
+    }
+
+    /**
+     * Reads a {@code float} from {@code byteOffset} in the primary segment.
+     */
+    public float readFloat(long byteOffset) {
+        return readFloat(requirePrimarySegment(), byteOffset);
+    }
+
+    /**
+     * Updates an existing {@code float} value in-place at {@code byteOffset} in the primary segment.
+     */
+    public void updateFloat(long byteOffset, float newValue) {
+        updateFloat(requirePrimarySegment(), byteOffset, newValue);
+    }
+
+    /**
      * Writes an {@code int} at {@code byteOffset} in the primary segment.
      */
     public void writeInt(long byteOffset, int value) {
@@ -496,6 +545,29 @@ public final class OffHeapMemoryManager implements AutoCloseable {
     }
 
     /**
+     * Writes a {@code float} at {@code byteOffset} in {@code segment}.
+     */
+    public void writeFloat(MemorySegment segment, long byteOffset, float value) {
+        validateAccess(segment, byteOffset, ValueLayout.JAVA_FLOAT);
+        segment.set(ValueLayout.JAVA_FLOAT, byteOffset, value);
+    }
+
+    /**
+     * Reads a {@code float} from {@code byteOffset} in {@code segment}.
+     */
+    public float readFloat(MemorySegment segment, long byteOffset) {
+        validateAccess(segment, byteOffset, ValueLayout.JAVA_FLOAT);
+        return segment.get(ValueLayout.JAVA_FLOAT, byteOffset);
+    }
+
+    /**
+     * Updates a {@code float} in-place at {@code byteOffset} in {@code segment}.
+     */
+    public void updateFloat(MemorySegment segment, long byteOffset, float newValue) {
+        writeFloat(segment, byteOffset, newValue);
+    }
+
+    /**
      * Writes an {@code int} at {@code byteOffset} in {@code segment}.
      */
     public void writeInt(MemorySegment segment, long byteOffset, int value) {
@@ -557,6 +629,20 @@ public final class OffHeapMemoryManager implements AutoCloseable {
      */
     public double readDoubleAtIndex(MemorySegment segment, long index) {
         return readDouble(segment, indexToByteOffset(index, ValueLayout.JAVA_DOUBLE));
+    }
+
+    /**
+     * Writes a {@code float} at element {@code index} (byte offset {@code index * Float.BYTES}).
+     */
+    public void writeFloatAtIndex(MemorySegment segment, long index, float value) {
+        writeFloat(segment, indexToByteOffset(index, ValueLayout.JAVA_FLOAT), value);
+    }
+
+    /**
+     * Reads a {@code float} at element {@code index} (byte offset {@code index * Float.BYTES}).
+     */
+    public float readFloatAtIndex(MemorySegment segment, long index) {
+        return readFloat(segment, indexToByteOffset(index, ValueLayout.JAVA_FLOAT));
     }
 
     /**
@@ -635,6 +721,53 @@ public final class OffHeapMemoryManager implements AutoCloseable {
         validateBulkAccess(segment, byteOffset, byteLength, ValueLayout.JAVA_DOUBLE);
         if (length > 0) {
             MemorySegment.copy(segment, ValueLayout.JAVA_DOUBLE, byteOffset, destination, destinationIndex, length);
+        }
+    }
+
+    /**
+     * Copies all elements of {@code source} into {@code segment} starting at {@code byteOffset}.
+     */
+    public void writeFloats(MemorySegment segment, long byteOffset, float[] source) {
+        Objects.requireNonNull(source, "Source array must not be null");
+        writeFloats(segment, byteOffset, source, 0, source.length);
+    }
+
+    /**
+     * Copies {@code length} {@code float} values from {@code source[sourceIndex..]} into
+     * {@code segment} starting at {@code byteOffset}.
+     */
+    public void writeFloats(
+            MemorySegment segment, long byteOffset, float[] source, int sourceIndex, int length) {
+        Objects.requireNonNull(source, "Source array must not be null");
+        validateArrayRange(source.length, sourceIndex, length);
+        long byteLength = checkedMultiply(length, ValueLayout.JAVA_FLOAT.byteSize());
+        validateBulkAccess(segment, byteOffset, byteLength, ValueLayout.JAVA_FLOAT);
+        if (length > 0) {
+            MemorySegment.copy(source, sourceIndex, segment, ValueLayout.JAVA_FLOAT, byteOffset, length);
+        }
+    }
+
+    /**
+     * Copies {@code destination.length} {@code float} values from {@code segment} starting at
+     * {@code byteOffset} into {@code destination}.
+     */
+    public void readFloats(MemorySegment segment, long byteOffset, float[] destination) {
+        Objects.requireNonNull(destination, "Destination array must not be null");
+        readFloats(segment, byteOffset, destination, 0, destination.length);
+    }
+
+    /**
+     * Copies {@code length} {@code float} values from {@code segment} starting at
+     * {@code byteOffset} into {@code destination[destinationIndex..]}.
+     */
+    public void readFloats(
+            MemorySegment segment, long byteOffset, float[] destination, int destinationIndex, int length) {
+        Objects.requireNonNull(destination, "Destination array must not be null");
+        validateArrayRange(destination.length, destinationIndex, length);
+        long byteLength = checkedMultiply(length, ValueLayout.JAVA_FLOAT.byteSize());
+        validateBulkAccess(segment, byteOffset, byteLength, ValueLayout.JAVA_FLOAT);
+        if (length > 0) {
+            MemorySegment.copy(segment, ValueLayout.JAVA_FLOAT, byteOffset, destination, destinationIndex, length);
         }
     }
 
