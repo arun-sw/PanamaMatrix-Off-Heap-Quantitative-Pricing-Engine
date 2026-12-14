@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PanamaMatrix | Quantitative Pricing Engine</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #101827;
+            color: white;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #17243a;
+            padding: 22px 8%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+        }
+
+        header h2 {
+            color: #38bdf8;
+        }
+
+        header span {
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .container {
+            width: 85%;
+            max-width: 1100px;
+            margin: 40px auto;
+        }
+
+        .hero {
+            margin-bottom: 30px;
+        }
+
+        .hero h1 {
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+
+        .hero p {
+            color: #94a3b8;
+            line-height: 1.6;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 22px;
+        }
+
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            padding: 25px;
+            border-radius: 12px;
+        }
+
+        .card h3 {
+            margin-bottom: 20px;
+            color: #38bdf8;
+        }
+
+        label {
+            display: block;
+            margin: 14px 0 7px;
+            color: #cbd5e1;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #475569;
+            border-radius: 7px;
+            background: #0f172a;
+            color: white;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #38bdf8;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 22px;
+        }
+
+        button {
+            flex: 1;
+            padding: 13px;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-weight: bold;
+            background: #0284c7;
+            color: white;
+        }
+
+        button:hover {
+            background: #0369a1;
+        }
+
+        button.put {
+            background: #7c3aed;
+        }
+
+        button.put:hover {
+            background: #6d28d9;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 18px;
+            background: #0f172a;
+            border-radius: 8px;
+            min-height: 90px;
+            overflow-wrap: anywhere;
+        }
+
+        .result h4 {
+            color: #38bdf8;
+            margin-bottom: 10px;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            color: #cbd5e1;
+        }
+
+        .modules {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .module {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .module h3 {
+            color: #38bdf8;
+            margin-bottom: 10px;
+        }
+
+        .module p {
+            color: #94a3b8;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        footer {
+            text-align: center;
+            padding: 25px;
+            color: #64748b;
+            margin-top: 40px;
+        }
+
+        @media(max-width: 750px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .modules {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                width: 92%;
+            }
+
+            header {
+                padding: 18px 4%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>PanamaMatrix</h2>
+    <span>Quantitative Pricing Engine</span>
+</header>
+
+<div class="container">
+
+    <section class="hero">
+        <h1>Financial Pricing Dashboard</h1>
+        <p>
+            Analyze financial options using Black-Scholes,
+            Monte Carlo simulation, Project Panama and Vector API.
+        </p>
+    </section>
+
+    <section class="dashboard">
+
+        <div class="card">
+            <h3>Option Pricing Calculator</h3>
+
+            <label>Stock Price (S)</label>
+            <input type="number" id="stockPrice"
+                   value="100" min="0" step="any">
+
+            <label>Strike Price (K)</label>
+            <input type="number" id="strikePrice"
+                   value="105" min="0" step="any">
+
+            <label>Time to Maturity (Years)</label>
+            <input type="number" id="timeToMaturity"
+                   value="1" min="0.000001" step="any">
+
+            <label>Risk-Free Rate</label>
+            <input type="number" id="riskFreeRate"
+                   value="0.05" step="any">
+
+            <label>Volatility</label>
+            <input type="number" id="volatility"
+                   value="0.2" min="0.000001" step="any">
+
+            <div class="buttons">
+                <button onclick="calculate('call')">
+                    Calculate Call
+                </button>
+
+                <button class="put"
+                        onclick="calculate('put')">
+                    Calculate Put
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Calculation Results</h3>
+
+            <div class="result" id="result">
+                <h4>Waiting for calculation...</h4>
+                <p>Enter financial values and select an option.</p>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="modules">
+
+        <div class="module">
+            <h3>Financial Pricing</h3>
+            <p>
+                Black-Scholes model, Monte Carlo simulation
+                and option Greeks.
+            </p>
+        </div>
+
+        <div class="module">
+            <h3>Project Panama</h3>
+            <p>
+                Off-Heap memory management using Arena,
+                MemorySegment and FFM API.
+            </p>
+        </div>
+
+        <div class="module">
+            <h3>Vector API</h3>
+            <p>
+                SIMD processing and accelerated numerical
+                computations.
+            </p>
+        </div>
+
+    </section>
+
+</div>
+
+<footer>
+    PanamaMatrix | Off-Heap Quantitative Pricing Engine
+    <br><br>
+    Developed using Java 21 and Spring Boot
+</footer>
+
+<script>
+    async function calculate(optionType) {
+
+        const result = document.getElementById("result");
+
+        const data = {
+            stockPrice: Number(document.getElementById("stockPrice").value),
+            strikePrice: Number(document.getElementById("strikePrice").value),
+            timeToMaturity: Number(document.getElementById("timeToMaturity").value),
+            riskFreeRate: Number(document.getElementById("riskFreeRate").value),
+            volatility: Number(document.getElementById("volatility").value)
+        };
+
+        if (Object.values(data).some(v => !Number.isFinite(v)) ||
+            data.stockPrice <= 0 ||
+            data.strikePrice <= 0 ||
+            data.timeToMaturity <= 0 ||
+            data.volatility <= 0) {
+
+            result.innerHTML = "<h4>Invalid Input</h4><p>Please enter valid positive values for stock price, strike price, maturity and volatility.</p>";
+            return;
+        }
+
+        result.innerHTML = "<h4>Calculating...</h4>";
+
+        try {
+            const response = await fetch(
+                `/api/pricing/${optionType}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(data)
+                }
+            );
+
+            const responseText = await response.text();
+
+            if (!response.ok) {
+                throw new Error(responseText || `HTTP ${response.status}`);
+            }
+
+            let output;
+
+            try {
+                output = JSON.parse(responseText);
+            } catch {
+                output = responseText;
+            }
+
+            result.innerHTML =
+                "<h4>" + optionType.toUpperCase() +
+                " Option Result</h4><pre></pre>";
+
+            result.querySelector("pre").textContent =
+                typeof output === "string"
+                    ? output
+                    : JSON.stringify(output, null, 2);
+
+        } catch (error) {
+            result.innerHTML =
+                "<h4>API Connection Error</h4><pre></pre>";
+
+            result.querySelector("pre").textContent =
+                error.message;
+        }
+    }
+</script>
+
+</body>
+</html>
