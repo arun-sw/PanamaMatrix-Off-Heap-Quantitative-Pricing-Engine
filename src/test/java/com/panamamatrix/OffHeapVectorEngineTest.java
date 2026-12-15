@@ -1,0 +1,3 @@
+package com.panamamatrix;
+import com.panamamatrix.vector.*;import java.lang.foreign.*;import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;
+class OffHeapVectorEngineTest {@Test void operationAndBounds(){try(Arena a=Arena.ofConfined()){var x=a.allocate(40,4);var y=a.allocate(40,4);var o=a.allocate(40,4);for(int i=0;i<10;i++){x.setAtIndex(ValueLayout.JAVA_FLOAT,i,i);y.setAtIndex(ValueLayout.JAVA_FLOAT,i,2);}OffHeapVectorEngine.multiply(x,y,o,10);assertEquals(18,o.getAtIndex(ValueLayout.JAVA_FLOAT,9));assertThrows(IllegalArgumentException.class,()->OffHeapVectorEngine.add(x,y,o,11));}}}
