@@ -1,16 +1,25 @@
+<<<<<<< HEAD
 
 package com.panama.dto;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 
+=======
+package com.panama.dto;
+
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
 public class PricingRequest {
 
     private double stockPrice;
     private double strikePrice;
+<<<<<<< HEAD
 
     @JsonAlias("riskFreeRate")
     private double interestRate;
 
+=======
+    private double interestRate;
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
     private double volatility;
     private double timeToMaturity;
 
@@ -53,4 +62,8 @@ public class PricingRequest {
     public void setTimeToMaturity(double timeToMaturity) {
         this.timeToMaturity = timeToMaturity;
     }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431

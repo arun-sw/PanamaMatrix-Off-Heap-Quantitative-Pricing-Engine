@@ -1,10 +1,14 @@
+<<<<<<< HEAD
 
+=======
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
 package com.panama.service;
 
 import com.panama.dto.PricingRequest;
 import org.springframework.stereotype.Service;
 
 @Service
+<<<<<<< HEAD
 public class FinancialPricingEngineImpl implements FinancialPricingEngine {
 
     private static final double SQRT_TWO = Math.sqrt(2.0);
@@ -35,10 +39,25 @@ public class FinancialPricingEngineImpl implements FinancialPricingEngine {
 
         return s * normalCdf(d1)
                 - k * Math.exp(-r * t) * normalCdf(d2);
+=======
+public class FinancialPricingEngineImpl
+        implements FinancialPricingEngine {
+
+    @Override
+    public double calculateCall(PricingRequest request) {
+
+        // Temporary integration placeholder.
+        // Replace with Person 2's Black-Scholes implementation.
+
+        throw new UnsupportedOperationException(
+                "Call option engine is not integrated yet"
+        );
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
     }
 
     @Override
     public double calculatePut(PricingRequest request) {
+<<<<<<< HEAD
         validate(request);
 
         double s = request.getStockPrice();
@@ -116,3 +135,14 @@ public class FinancialPricingEngineImpl implements FinancialPricingEngine {
         return sign * y;
     }
 }
+=======
+
+        // Temporary integration placeholder.
+        // Replace with Person 2's Black-Scholes implementation.
+
+        throw new UnsupportedOperationException(
+                "Put option engine is not integrated yet"
+        );
+    }
+}
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431

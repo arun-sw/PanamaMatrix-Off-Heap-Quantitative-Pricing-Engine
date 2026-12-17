@@ -1,16 +1,24 @@
 package com.panama.controller;
 
+<<<<<<< HEAD
 import com.panama.dto.MultiStockRequest;
 import com.panama.dto.MultiStockResponse;
 import com.panama.dto.PricingRequest;
 import com.panama.dto.PricingResponse;
 import com.panama.service.FinancialPricingEngine;
 import com.panama.service.MultiStockPricingService;
+=======
+import com.panama.dto.PricingRequest;
+import com.panama.dto.PricingResponse;
+import com.panama.service.FinancialPricingEngine;
+
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/pricing")
 public class PricingController {
+<<<<<<< HEAD
     private final FinancialPricingEngine engine;
     private final MultiStockPricingService multiStockPricingService;
 
@@ -38,3 +46,31 @@ public class PricingController {
         return multiStockPricingService.price(request);
     }
 }
+=======
+
+    private final FinancialPricingEngine engine;
+
+    public PricingController(FinancialPricingEngine engine) {
+        this.engine = engine;
+    }
+
+    @PostMapping("/call") //Rest API  testing for postman
+    public PricingResponse calculateCall(
+            @RequestBody PricingRequest request) {
+
+        long start = System.nanoTime();
+
+        double price = engine.calculateCall(request);
+
+        long executionTime =
+                System.nanoTime() - start;
+
+        return new PricingResponse(
+                "SUCCESS",
+                "CALL",
+                price,
+                executionTime
+        );
+    }
+}
+>>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
