@@ -43,6 +43,27 @@ public final class VectorMathEngine {
         return result;
     }
 
+    /** Dot product with a SIMD accumulation; reduction order can differ from scalar. */
+    public static float dot(float[] left, float[] right) {
+        if (left == null || right == null || left.length != right.length) {
+            throw new IllegalArgumentException("Expected non-null arrays of equal length");
+        }
+
+        FloatVector sum = FloatVector.zero(SPECIES);
+        int vectorEnd = SPECIES.loopBound(left.length);
+        int i = 0;
+        for (; i < vectorEnd; i += SPECIES.length()) {
+            FloatVector a = FloatVector.fromArray(SPECIES, left, i);
+            FloatVector b = FloatVector.fromArray(SPECIES, right, i);
+            sum = sum.add(a.mul(b));
+        }
+        float result = sum.reduceLanes(VectorOperators.ADD);
+        for (; i < left.length; i++) {
+            result += left[i] * right[i];
+        }
+        return result;
+    }
+
     private static float[] binary(float[] left, float[] right,
                                   VectorOperators.Binary operation, FloatBinary scalar) {
         if (left == null || right == null) {
