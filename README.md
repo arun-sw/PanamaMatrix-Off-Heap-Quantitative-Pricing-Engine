@@ -19,3 +19,28 @@ mvn "-Dpanama.native.path=$PWD/target/native/libpanama_math.so" test
 
 On macOS use `libpanama_math.dylib` in the Maven command. Omitting
 `panama.native.path` skips the tests that require C.
+
+## Dot product benchmark (JMH)
+
+The benchmark compares scalar Java, Java SIMD on arrays, and Java SIMD on
+off-heap buffers at 1,024 and 1,000,003 floats per input. The larger case
+also exercises the scalar tail when the input is not a multiple of the
+vector width. All three use the same deterministic data; buffer allocation
+and input copying happen before timing. Native C is checked by the parity
+tests above, but is not timed in this benchmark.
+
+Build and run with Java 25 and Maven (works from Bash or PowerShell):
+
+```text
+mvn clean package
+java --add-modules=jdk.incubator.vector -jar target/PanamaMatrix-1.0.0.jar DotBenchmark
+```
+
+For a quick check that every benchmark runs (not a performance result):
+
+```text
+java --add-modules=jdk.incubator.vector -jar target/PanamaMatrix-1.0.0.jar DotBenchmark -wi 1 -i 1 -w 100ms -r 100ms -f 1 -foe true
+```
+
+Use the default warmup and measurement settings for comparisons. Report the
+JDK, CPU, input size and units with any results; timings vary by machine.
