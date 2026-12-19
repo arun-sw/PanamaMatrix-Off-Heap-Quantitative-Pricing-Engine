@@ -1,1266 +1,2074 @@
-<<<<<<< HEAD
 
-=======
->>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<<<<<<< HEAD
-    <title>PanamaMatrix | Multi-Asset Options Terminal</title>
 
-    <style>
-        :root {
-            --bg:#080d18;
-            --panel:#101a2b;
-            --panel2:#152238;
-            --line:#263852;
-            --txt:#edf4ff;
-            --muted:#8fa2bf;
-            --cyan:#45d6d0;
-            --blue:#62a8ff;
-            --green:#39d99a;
-            --red:#ff7185;
-            --amber:#ffc76b;
-            --shadow:0 18px 55px #0005;
-        }
-        * { box-sizing:border-box; }
-        body {
-            margin:0;
-            background:radial-gradient(ellipse at 70% -15%,#16365b 0,transparent 42%),var(--bg);
-            color:var(--txt);
-            font:14px Inter,Segoe UI,Arial,sans-serif;
-            min-height:100vh;
-        }
-        button,input,select { font:inherit; }
-        .layout {
-            display:grid;
-            grid-template-columns:245px minmax(0,1fr);
-            min-height:100vh;
-        }
-        .side {
-            background:#0b1423;
-            border-right:1px solid var(--line);
-            padding:26px 18px;
-            display:flex;
-            flex-direction:column;
-        }
-        .brand { font-weight:900;font-size:21px; }
-        .brand span { color:var(--cyan); }
-        .tag {
-            font-size:10px;color:var(--muted);
-            letter-spacing:1.6px;margin-top:5px;
-        }
-        .navlabel {
-            font-size:10px;color:#607694;
-            letter-spacing:1.6px;margin:38px 10px 12px;
-        }
-        .nav {
-            padding:12px 13px;border-radius:10px;
-            color:var(--muted);margin:3px 0;
-        }
-        .nav.active {
-            color:white;background:#17304d;
-            border:1px solid #285078;
-        }
-        .sidefoot {
-            margin-top:auto;border-top:1px solid var(--line);
-            padding-top:18px;color:var(--muted);
-            font-size:11px;line-height:1.8;
-        }
-        .main {
-            padding:26px clamp(18px,3vw,42px);
-            min-width:0;max-width:1600px;width:100%;margin:auto;
-        }
-        .top {
-            display:flex;justify-content:space-between;
-            align-items:center;gap:15px;flex-wrap:wrap;
-            margin-bottom:25px;
-        }
-        .eyebrow {
-            color:var(--cyan);font-size:10px;
-            letter-spacing:2px;font-weight:800;
-        }
-        .top h1 { font-size:25px;margin:7px 0 4px; }
-        .sub { color:var(--muted);font-size:12px; }
-        .topright {
-            display:flex;align-items:center;
-            gap:10px;flex-wrap:wrap;
-        }
-        .pill {
-            border:1px solid var(--line);border-radius:30px;
-            padding:8px 12px;color:var(--muted);
-            font-size:11px;background:#0d1728;
-        }
-        .dot {
-            display:inline-block;width:7px;height:7px;
-            background:var(--green);border-radius:50%;
-            margin-right:7px;box-shadow:0 0 10px var(--green);
-        }
-        .dot.error { background:var(--red);box-shadow:0 0 10px var(--red); }
-        .grid {
-            display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-            gap:13px;margin-bottom:18px;
-        }
-        .metric,.panel {
-            background:linear-gradient(145deg,#142238,#0f1929);
-            border:1px solid var(--line);border-radius:15px;
-            box-shadow:var(--shadow);
-        }
-        .metric { padding:17px; }
-        .metric label { color:var(--muted);font-size:11px; }
-        .metric strong {
-            display:block;font-size:24px;
-            margin-top:9px;letter-spacing:-.5px;
-        }
-        .metric small {
-            display:block;color:var(--muted);
-            font-size:10px;margin-top:5px;
-        }
-        .panel { padding:19px;margin-bottom:16px; }
-        .panelhead {
-            display:flex;align-items:center;
-            justify-content:space-between;gap:12px;
-            flex-wrap:wrap;margin-bottom:16px;
-        }
-        .panelhead h2 { font-size:15px;margin:0; }
-        .panelhead p { font-size:11px;color:var(--muted);margin:5px 0 0; }
-        .actions,.toolbar { display:flex;gap:8px;flex-wrap:wrap;align-items:center; }
-        .btn {
-            border:1px solid #345171;background:#1b3451;
-            color:#eaf4ff;padding:9px 13px;border-radius:9px;
-            cursor:pointer;font-weight:700;font-size:11px;
-            transition:.18s;
-        }
-        .btn:hover { transform:translateY(-1px);filter:brightness(1.15); }
-        .btn.primary {
-            background:linear-gradient(120deg,#2875d5,#1b9caa);
-            border:0;color:white;
-        }
-        .btn.ghost { background:transparent;border-color:var(--line);color:var(--muted); }
-        .btn.danger { background:#381e2b;border-color:#673244;color:#ff9baa; }
-        .btn:disabled { opacity:.55;cursor:wait;transform:none; }
-        .formgrid {
-            display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
-            gap:10px;align-items:end;
-        }
-        .field label {
-            display:block;color:var(--muted);
-            font-size:10px;margin:0 0 7px;
-        }
-        .field input,.field select {
-            width:100%;background:#0a1423;
-            border:1px solid #2a3d58;color:var(--txt);
-            border-radius:8px;padding:11px 10px;
-            outline:none;min-width:0;
-        }
-        .field input:focus,.field select:focus {
-            border-color:var(--cyan);
-            box-shadow:0 0 0 3px #45d6d018;
-        }
-        .hint { font-size:10px;color:var(--muted);margin-top:11px;line-height:1.6; }
-        .tablewrap { overflow:auto;border:1px solid var(--line);border-radius:11px; }
-        table { width:100%;border-collapse:collapse;min-width:850px; }
-        th {
-            background:#0b1626;color:#8095b3;text-align:left;
-            font-size:10px;letter-spacing:.7px;
-            text-transform:uppercase;padding:12px 13px;white-space:nowrap;
-        }
-        td {
-            padding:12px 13px;border-top:1px solid #20314a;
-            font-size:12px;white-space:nowrap;
-        }
-        tbody tr:hover { background:#ffffff06; }
-        .symbol { font-weight:800; }
-        .exchange {
-            font-size:9px;color:var(--cyan);
-            border:1px solid #28616a;padding:3px 6px;
-            border-radius:20px;margin-left:5px;
-        }
-        .positive { color:var(--green); }
-        .negative { color:var(--red); }
-        .muted { color:var(--muted); }
-        .empty { text-align:center;color:var(--muted);padding:30px; }
-        .status {
-            font-size:9px;border-radius:20px;padding:4px 7px;
-            background:#16382f;color:#70e2b3;
-        }
-        .status.warn { background:#3a3020;color:var(--amber); }
-        .notice {
-            border:1px solid #66512c;background:#2c2518;
-            color:#f6d18b;padding:11px 13px;border-radius:9px;
-            font-size:11px;line-height:1.6;margin-bottom:15px;
-        }
-        .toast {
-            position:fixed;right:22px;bottom:22px;
-            max-width:380px;padding:13px 16px;border-radius:10px;
-            background:#172b43;border:1px solid #345779;
-            box-shadow:var(--shadow);display:none;z-index:10;
-        }
-        .toast.show { display:block; }
-        .loading {
-            display:inline-block;width:12px;height:12px;
-            border:2px solid #ffffff55;border-top-color:white;
-            border-radius:50%;animation:spin .7s linear infinite;
-            vertical-align:middle;margin-right:7px;
-        }
-        @keyframes spin { to { transform:rotate(360deg); } }
-        .rowremove {
-            background:none;border:0;color:var(--red);
-            cursor:pointer;font-size:16px;
-        }
-        .stockrow {
-            display:grid;
-            grid-template-columns:1.15fr .85fr .9fr .9fr .9fr .9fr 34px;
-            gap:9px;align-items:end;padding:12px 0;
-            border-top:1px solid #20314a;
-        }
-        .stockrow:first-of-type { border-top:0; }
-        .stockrow .field label { font-size:9px; }
-        .footer {
-            color:#647994;font-size:10px;
-            text-align:center;padding:15px 0 4px;
-        }
-        .toggle {
-            display:flex;gap:7px;align-items:center;
-            color:var(--muted);font-size:11px;
-        }
-        .toggle input { accent-color:var(--cyan); }
-        @media(max-width:1050px) {
-            .layout { grid-template-columns:1fr; }
-            .side { display:none; }
-            .formgrid { grid-template-columns:repeat(3,minmax(0,1fr)); }
-            .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-        }
-        @media(max-width:650px) {
-            .main { padding:18px 12px; }
-            .top h1 { font-size:21px; }
-            .formgrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-            .grid { gap:8px; }
-            .metric { padding:13px; }
-            .metric strong { font-size:20px; }
-            .panel { padding:13px; }
-            .stockrow { grid-template-columns:1fr 1fr 1fr; }
-            .rowremove { grid-column:3;grid-row:1; }
-            .topright { width:100%; }
-=======
     <title>PanamaMatrix | Quantitative Pricing Engine</title>
 
     <style>
+        :root {
+            --bg: #080d18;
+            --panel: #111a2b;
+            --panel2: #172238;
+            --border: #263650;
+            --text: #e5edf8;
+            --muted: #8293ad;
+            --cyan: #22d3ee;
+            --green: #22c55e;
+            --red: #f87171;
+            --yellow: #fbbf24;
+            --blue: #60a5fa;
+        }
+
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: Arial, sans-serif;
+            font-family: Inter, Arial, sans-serif;
         }
 
         body {
-            background: #101827;
-            color: white;
+            background: var(--bg);
+            color: var(--text);
             min-height: 100vh;
         }
 
-        header {
-            background: #17243a;
-            padding: 22px 8%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid #334155;
-        }
-
-        header h2 {
-            color: #38bdf8;
-        }
-
-        header span {
-            color: #94a3b8;
-            font-size: 13px;
-        }
-
-        .container {
-            width: 85%;
-            max-width: 1100px;
-            margin: 40px auto;
-        }
-
-        .hero {
-            margin-bottom: 30px;
-        }
-
-        .hero h1 {
-            font-size: 32px;
-            margin-bottom: 12px;
-        }
-
-        .hero p {
-            color: #94a3b8;
-            line-height: 1.6;
-        }
-
-        .dashboard {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 22px;
-        }
-
-        .card {
-            background: #1e293b;
-            border: 1px solid #334155;
-            padding: 25px;
-            border-radius: 12px;
-        }
-
-        .card h3 {
-            margin-bottom: 20px;
-            color: #38bdf8;
-        }
-
-        label {
-            display: block;
-            margin: 14px 0 7px;
-            color: #cbd5e1;
-            font-size: 14px;
-        }
-
-        input {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #475569;
-            border-radius: 7px;
-            background: #0f172a;
-            color: white;
-            outline: none;
-        }
-
-        input:focus {
-            border-color: #38bdf8;
-        }
-
-        .buttons {
-            display: flex;
-            gap: 12px;
-            margin-top: 22px;
+        button, input, select {
+            font: inherit;
         }
 
         button {
-            flex: 1;
-            padding: 13px;
-            border: none;
-            border-radius: 7px;
             cursor: pointer;
-            font-weight: bold;
-            background: #0284c7;
+        }
+
+        .app {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* SIDEBAR */
+
+        .sidebar {
+            width: 245px;
+            background: #0d1525;
+            border-right: 1px solid var(--border);
+            padding: 25px 18px;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            font-size: 23px;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 5px;
+        }
+
+        .logo span {
+            color: var(--cyan);
+        }
+
+        .logo-sub {
+            font-size: 10px;
+            color: var(--muted);
+            letter-spacing: 2px;
+            margin-bottom: 38px;
+        }
+
+        .nav-label {
+            color: #63758e;
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            margin: 20px 10px 10px;
+        }
+
+        .nav-item {
+            padding: 12px;
+            border-radius: 8px;
+            color: #a9bad1;
+            font-size: 13px;
+            margin-bottom: 5px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .nav-item.active {
+            color: var(--cyan);
+            background: #123044;
+        }
+
+        .sidebar-bottom {
+            margin-top: auto;
+            padding: 15px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .sidebar-bottom p {
+            color: var(--muted);
+            font-size: 11px;
+            margin-top: 7px;
+        }
+
+        /* MAIN */
+
+        .main {
+            flex: 1;
+            min-width: 0;
+            padding: 25px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 28px;
+        }
+
+        .page-title h1 {
+            font-size: 25px;
+            margin-bottom: 6px;
+        }
+
+        .page-title p {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .top-right {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .clock {
+            font-size: 13px;
+            color: var(--cyan);
+            font-weight: 600;
+        }
+
+        .connection {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--green);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 10px var(--green);
+        }
+
+        /* CARDS */
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 23px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 19px;
+            min-width: 0;
+        }
+
+        .kpi-label {
+            color: var(--muted);
+            font-size: 11px;
+            margin-bottom: 13px;
+        }
+
+        .kpi-value {
+            font-size: 27px;
+            font-weight: 700;
+        }
+
+        .kpi-note {
+            color: var(--muted);
+            font-size: 10px;
+            margin-top: 9px;
+        }
+
+        .cyan { color: var(--cyan); }
+        .green { color: var(--green); }
+        .red { color: var(--red); }
+        .yellow { color: var(--yellow); }
+
+        /* LAYOUT */
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+            gap: 18px;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 17px;
+        }
+
+        .section-title h2 {
+            font-size: 15px;
+        }
+
+        .section-title span {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        /* INPUTS */
+
+        .input-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .field label {
+            display: block;
+            font-size: 11px;
+            color: var(--muted);
+            margin-bottom: 7px;
+        }
+
+        .field input,
+        .field select,
+        .refresh-select {
+            width: 100%;
+            padding: 10px;
+            background: #0b1322;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            outline: none;
+        }
+
+        .field input:focus,
+        .field select:focus {
+            border-color: var(--cyan);
+        }
+
+        .stock-list {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .stock-item {
+            background: #0d1728;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 13px;
+        }
+
+        .stock-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .stock-heading strong {
+            font-size: 13px;
+        }
+
+        .stock-heading small {
+            color: var(--muted);
+            margin-left: 8px;
+            font-size: 10px;
+        }
+
+        .stock-fields {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 9px;
+        }
+
+        .stock-fields label {
+            display: block;
+            color: var(--muted);
+            font-size: 10px;
+            margin-bottom: 5px;
+        }
+
+        .stock-fields input,
+        .stock-fields select {
+            width: 100%;
+            min-width: 0;
+            background: #080f1d;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 9px 7px;
+            font-size: 12px;
+        }
+
+        /* BUTTONS */
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 17px;
+        }
+
+        .btn {
+            border: 0;
+            border-radius: 7px;
+            padding: 11px 15px;
+            font-size: 11px;
+            font-weight: 700;
+            transition: .2s;
+        }
+
+        .btn:hover {
+            opacity: .85;
+            transform: translateY(-1px);
+        }
+
+        .btn-primary {
+            background: var(--cyan);
+            color: #07111c;
+        }
+
+        .btn-secondary {
+            background: #263650;
             color: white;
         }
 
-        button:hover {
-            background: #0369a1;
+        .btn-danger {
+            background: #451e2a;
+            color: #fca5a5;
         }
 
-        button.put {
-            background: #7c3aed;
+        .btn-success {
+            background: #12432d;
+            color: #86efac;
         }
 
-        button.put:hover {
-            background: #6d28d9;
+        .btn-small {
+            padding: 6px 9px;
+            font-size: 10px;
         }
 
-        .result {
-            margin-top: 20px;
-            padding: 18px;
-            background: #0f172a;
+        button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* TABLE */
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            white-space: nowrap;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 10px;
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 13px 12px;
+            font-size: 11px;
+            border-bottom: 1px solid #202d42;
+        }
+
+        tbody tr:hover {
+            background: #172238;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 8px;
+            border-radius: 5px;
+            font-size: 9px;
+            font-weight: 700;
+        }
+
+        .status-success {
+            color: #86efac;
+            background: #12432d;
+        }
+
+        .status-error {
+            color: #fca5a5;
+            background: #451e2a;
+        }
+
+        .status-wait {
+            color: #fde68a;
+            background: #44351a;
+        }
+
+        /* CHART */
+
+        .chart-container {
+            height: 250px;
+            position: relative;
+            width: 100%;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* HISTORY */
+
+        .history-table {
+            margin-top: 5px;
+        }
+
+        .history-table td,
+        .history-table th {
+            padding: 11px;
+        }
+
+        /* API MONITOR */
+
+        .monitor-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 13px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 11px;
+        }
+
+        .monitor-row span:first-child {
+            color: var(--muted);
+        }
+
+        .monitor-row span:last-child {
+            font-weight: 600;
+        }
+
+        .message {
+            padding: 12px;
             border-radius: 8px;
-            min-height: 90px;
-            overflow-wrap: anywhere;
+            margin-bottom: 15px;
+            font-size: 11px;
+            display: none;
         }
 
-        .result h4 {
-            color: #38bdf8;
-            margin-bottom: 10px;
+        .message.error {
+            display: block;
+            color: #fecaca;
+            background: #451e2a;
+            border: 1px solid #7f1d1d;
         }
 
-        pre {
-            white-space: pre-wrap;
-            color: #cbd5e1;
+        .message.success {
+            display: block;
+            color: #bbf7d0;
+            background: #12432d;
+            border: 1px solid #166534;
         }
 
-        .modules {
-            margin-top: 30px;
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 15px;
-        }
-
-        .module {
-            background: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 10px;
-            padding: 20px;
-        }
-
-        .module h3 {
-            color: #38bdf8;
-            margin-bottom: 10px;
-        }
-
-        .module p {
-            color: #94a3b8;
-            font-size: 13px;
-            line-height: 1.5;
-        }
-
-        footer {
+        .empty {
             text-align: center;
+            color: var(--muted);
             padding: 25px;
+            font-size: 11px;
+        }
+
+        .footer {
+            padding: 25px 0 10px;
             color: #64748b;
-            margin-top: 40px;
+            font-size: 10px;
+            text-align: center;
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        @media(max-width: 1100px) {
+            .sidebar {
+                width: 190px;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
         }
 
         @media(max-width: 750px) {
-            .dashboard {
+            .sidebar {
+                display: none;
+            }
+
+            .main {
+                padding: 15px;
+            }
+
+            .input-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .stock-fields {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .page-title h1 {
+                font-size: 20px;
+            }
+        }
+
+        @media(max-width: 430px) {
+            .kpi-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .kpi-value {
+                font-size: 21px;
+            }
+
+            .input-grid {
                 grid-template-columns: 1fr;
             }
-
-            .modules {
-                grid-template-columns: 1fr;
-            }
-
-            .container {
-                width: 92%;
-            }
-
-            header {
-                padding: 18px 4%;
-            }
->>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
         }
     </style>
 </head>
 
 <body>
-<<<<<<< HEAD
-<div class="layout">
 
-    <aside class="side">
-        <div class="brand">Panama<span>Matrix</span></div>
-        <div class="tag">QUANTITATIVE PRICING ENGINE</div>
+<div class="app">
 
-        <div class="navlabel">WORKSPACE</div>
-        <div class="nav active">▦ &nbsp; Multi-stock terminal</div>
-        <div class="nav">◈ &nbsp; Options analytics</div>
-        <div class="nav">⌁ &nbsp; Market data</div>
+    <!-- SIDEBAR -->
 
-        <div class="sidefoot">
-            ENGINE STATUS<br>
-            <span class="dot"></span>Ready for requests<br><br>
-            MODEL<br>Black–Scholes<br><br>
-            MARKETS<br>NSE · BSE · NASDAQ
+    <aside class="sidebar">
+
+        <div class="logo">Panama<span>Matrix</span></div>
+
+        <div class="logo-sub">QUANTITATIVE ENGINE</div>
+
+        <div class="nav-label">WORKSPACE</div>
+
+        <div class="nav-item active">▦ Dashboard</div>
+        <div class="nav-item">◈ Market Pricing</div>
+        <div class="nav-item">⌁ Option Analytics</div>
+        <div class="nav-item">◷ Calculation History</div>
+
+        <div class="nav-label">SYSTEM</div>
+
+        <div class="nav-item">⚙ API Monitor</div>
+        <div class="nav-item">▤ Export Data</div>
+
+        <div class="sidebar-bottom">
+            <strong style="font-size:12px;">SYSTEM STATUS</strong>
+            <p id="sidebarStatus">Waiting for API connection...</p>
+            <p>Backend: Spring Boot</p>
+            <p>Engine: Black-Scholes</p>
         </div>
+
     </aside>
+
+    <!-- MAIN CONTENT -->
 
     <main class="main">
 
-        <header class="top">
-            <div>
-                <div class="eyebrow">MARKET INTELLIGENCE / OPTIONS</div>
-                <h1>Multi-Stock Pricing Terminal</h1>
-                <div class="sub">
-                    Fetch latest available market prices and calculate CALL / PUT values in one request.
-                </div>
+        <header class="topbar">
+
+            <div class="page-title">
+                <h1>Quantitative Dashboard</h1>
+                <p>Multi-Exchange Stock & Options Pricing Terminal</p>
             </div>
 
-            <div class="topright">
-                <div class="pill">
+            <div class="top-right">
+
+                <div class="connection">
                     <span class="dot" id="connectionDot"></span>
-                    <span id="connection">API interface ready</span>
+                    <span id="connectionText">Checking API</span>
                 </div>
-                <div class="pill" id="clock">--:--:--</div>
+
+                <div class="clock" id="clock">--:--:--</div>
+
             </div>
+
         </header>
 
-        <div class="notice">
-            Market data is supplied by Twelve Data. Latest prices are not guaranteed to be exchange real-time.
-            Availability and delay depend on your provider plan and exchange permissions.
-            Prices are timestamped when fetched by this server.
-        </div>
+        <!-- KPI CARDS -->
 
-        <section class="grid">
-            <div class="metric">
-                <label>STOCKS REQUESTED</label>
-                <strong id="mRequested">0</strong>
-                <small>Current calculation batch</small>
+        <section class="kpi-grid">
+
+            <div class="card">
+                <div class="kpi-label">REQUESTED STOCKS</div>
+                <div class="kpi-value cyan" id="totalStocks">0</div>
+                <div class="kpi-note">Current basket size</div>
             </div>
 
-            <div class="metric">
-                <label>PRICES RECEIVED</label>
-                <strong id="mReceived">0</strong>
-                <small>Latest prices returned</small>
+            <div class="card">
+                <div class="kpi-label">SUCCESSFUL PRICES</div>
+                <div class="kpi-value green" id="successfulStocks">0</div>
+                <div class="kpi-note">Prices returned by provider</div>
             </div>
 
-            <div class="metric">
-                <label>CALL PREMIUMS</label>
-                <strong id="mCall">—</strong>
-                <small>Average of successful rows</small>
+            <div class="card">
+                <div class="kpi-label">CALL OPTIONS</div>
+                <div class="kpi-value cyan" id="totalCalls">0</div>
+                <div class="kpi-note">Successful calculations</div>
             </div>
 
-            <div class="metric">
-                <label>PUT PREMIUMS</label>
-                <strong id="mPut">—</strong>
-                <small>Average of successful rows</small>
+            <div class="card">
+                <div class="kpi-label">API RESPONSE TIME</div>
+                <div class="kpi-value yellow" id="apiTime">--</div>
+                <div class="kpi-note">Milliseconds</div>
             </div>
+
         </section>
 
-        <section class="panel">
-            <div class="panelhead">
-                <div>
-                    <h2>Build your stock basket</h2>
-                    <p>Add multiple instruments from Indian and US exchanges.</p>
+        <div id="messageBox" class="message"></div>
+
+        <!-- STOCK INPUT + MONITOR -->
+
+        <section class="content-grid">
+
+            <div class="card">
+
+                <div class="section-title">
+                    <h2>Stock Basket Configuration</h2>
+                    <span>Multi-stock pricing</span>
                 </div>
 
-                <div class="actions">
-                    <button class="btn ghost" id="sampleBtn">Load sample basket</button>
-                    <button class="btn ghost" id="addBtn">＋ Add stock</button>
-                </div>
-            </div>
+                <div class="input-grid">
 
-            <div id="stockRows"></div>
+                    <div class="field">
+                        <label>Default Risk-Free Rate (decimal)</label>
+                        <input id="defaultRate"
+                               type="number"
+                               value="0.06"
+                               min="0"
+                               max="1"
+                               step="0.001">
+                    </div>
 
-            <div class="formgrid" style="margin-top:14px">
+                    <div class="field">
+                        <label>Default Volatility (decimal)</label>
+                        <input id="defaultVolatility"
+                               type="number"
+                               value="0.20"
+                               min="0.001"
+                               step="0.01">
+                    </div>
 
-                <div class="field">
-                    <label>DEFAULT RISK-FREE RATE</label>
-                    <input id="defaultRate" type="number" step="0.001" value="0.06">
-                </div>
+                    <div class="field">
+                        <label>Default Maturity (years)</label>
+                        <input id="defaultMaturity"
+                               type="number"
+                               value="1"
+                               min="0.001"
+                               step="0.1">
+                    </div>
 
-                <div class="field">
-                    <label>RATE UNIT</label>
-                    <select id="rateUnit">
-                        <option value="decimal">Decimal (0.06 = 6%)</option>
-                    </select>
-                </div>
-
-                <div class="field">
-                    <label>REFRESH INTERVAL</label>
-                    <select id="refreshInterval">
-                        <option value="0">Manual refresh</option>
-                        <option value="60" selected>Every 1 minute</option>
-                        <option value="300">Every 5 minutes</option>
-                    </select>
-                </div>
-
-                <div class="field">
-                    <label>LIVE REFRESH</label>
-                    <label class="toggle" style="padding:10px 0">
-                        <input id="autoRefresh" type="checkbox">
-                        Enable periodic refresh
-                    </label>
                 </div>
 
-                <div>
-                    <button class="btn primary" id="calculateBtn"
-                            style="width:100%;padding:12px">
-                        Calculate all stocks ↗
+                <div class="section-title">
+                    <h2>Configured Instruments</h2>
+                    <button class="btn btn-secondary btn-small"
+                            onclick="addStock()">
+                        + ADD STOCK
                     </button>
                 </div>
+
+                <div id="stockList" class="stock-list"></div>
+
+                <div class="actions">
+
+                    <button class="btn btn-primary"
+                            id="calculateBtn"
+                            onclick="calculatePrices()">
+                        ▶ CALCULATE PRICES
+                    </button>
+
+                    <button class="btn btn-secondary"
+                            onclick="loadSampleBasket()">
+                        SAMPLE BASKET
+                    </button>
+
+                    <button class="btn btn-secondary"
+                            onclick="resetBasket()">
+                        RESET
+                    </button>
+
+                </div>
+
             </div>
 
-            <div class="hint">
-                Volatility is annualized decimal (25% = 0.25).
-                Time to maturity is in years (6 months = 0.5).
-                Leave strike blank to use the current market price (ATM).
-                Interest rate can be set per stock or inherited from the default.
+            <!-- API MONITOR -->
+
+            <div class="card">
+
+                <div class="section-title">
+                    <h2>API Performance Monitor</h2>
+                    <span>Backend status</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Backend</span>
+                    <span id="backendStatus" class="yellow">Checking...</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Pricing endpoint</span>
+                    <span class="cyan">/api/pricing/multiple</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Last request</span>
+                    <span id="lastRequest">--</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Last provider status</span>
+                    <span id="providerStatus">Waiting</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Successful symbols</span>
+                    <span id="successCount">0</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Unavailable symbols</span>
+                    <span id="errorCount">0</span>
+                </div>
+
+                <div style="margin-top:20px;">
+
+                    <div class="field">
+                        <label>Automatic Refresh</label>
+
+                        <select id="refreshMode"
+                                class="refresh-select"
+                                onchange="changeRefreshMode()">
+
+                            <option value="0">Manual only</option>
+                            <option value="60000">Every 60 seconds</option>
+                            <option value="300000">Every 5 minutes</option>
+
+                        </select>
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn btn-success"
+                                onclick="calculatePrices()">
+                            ↻ REFRESH NOW
+                        </button>
+
+                        <button class="btn btn-secondary"
+                                onclick="exportCSV()">
+                            ↓ EXPORT CSV
+                        </button>
+                    </div>
+
+                </div>
+
             </div>
+
         </section>
 
-        <section class="panel">
-            <div class="panelhead">
-                <div>
-                    <h2>Pricing results</h2>
-                    <p id="resultCaption">No pricing request has been submitted yet.</p>
-                </div>
+        <!-- RESULTS TABLE -->
 
-                <div class="toolbar">
-                    <label class="toggle">
-                        <input id="showUnavailable" type="checkbox" checked>
-                        Show unavailable rows
-                    </label>
-                    <button class="btn ghost" id="exportBtn">↓ Export CSV</button>
-                    <button class="btn ghost" id="refreshBtn">↻ Refresh prices</button>
-                </div>
+        <section class="card" style="margin-bottom:20px;">
+
+            <div class="section-title">
+                <h2>Market & Options Pricing Results</h2>
+
+                <label class="muted" style="font-size:11px;">
+                    <input type="checkbox"
+                           id="showUnavailable"
+                           checked
+                           onchange="renderResults()">
+                    Show unavailable stocks
+                </label>
             </div>
 
-            <div class="tablewrap">
+            <div class="table-wrap">
+
                 <table>
+
                     <thead>
                     <tr>
-                        <th>Instrument</th>
-                        <th>Market price</th>
-                        <th>Strike</th>
-                        <th>CALL value</th>
-                        <th>PUT value</th>
-                        <th>Volatility</th>
-                        <th>Expiry (yrs)</th>
-                        <th>Data status</th>
+                        <th>SYMBOL</th>
+                        <th>EXCHANGE</th>
+                        <th>MARKET PRICE</th>
+                        <th>STRIKE PRICE</th>
+                        <th>CALL PRICE</th>
+                        <th>PUT PRICE</th>
+                        <th>VOLATILITY</th>
+                        <th>MATURITY</th>
+                        <th>STATUS</th>
                     </tr>
                     </thead>
 
                     <tbody id="resultsBody">
+
                     <tr>
-                        <td colspan="8" class="empty">
-                            Add stocks above, then select Calculate all stocks.
+                        <td colspan="9" class="empty">
+                            Configure stocks and click Calculate Prices.
                         </td>
                     </tr>
+
                     </tbody>
+
                 </table>
+
             </div>
 
-            <div class="hint" id="fetchInfo">
-                Provider fetch timestamp will appear here.
-            </div>
         </section>
 
-        <div class="footer">
-            PanamaMatrix Quantitative Pricing Engine · Black–Scholes European option model · Educational / analytical use
-        </div>
+        <!-- CHART + SUMMARY -->
 
-    </main>
-</div>
+        <section class="content-grid">
 
-<div class="toast" id="toast"></div>
+            <div class="card">
 
-<script>
-    'use strict';
+                <div class="section-title">
+                    <h2>Market Price History</h2>
 
-    const API = '/api/pricing/multiple';
+                    <select id="chartSymbol"
+                            class="refresh-select"
+                            style="width:auto;"
+                            onchange="drawChart()">
+                        <option value="ALL">All symbols</option>
+                    </select>
+                </div>
 
-    let latestResults = [];
-    let refreshTimer = null;
-    let busy = false;
-    let lastRequestAt = 0;
+                <div class="chart-container">
+                    <canvas id="priceChart"></canvas>
+                </div>
 
-    // Frontend protection only. Backend cache is also required.
-    const MIN_REQUEST_GAP_MS = 60000;
+                <p class="muted" style="font-size:10px;margin-top:10px;">
+                    Historical points are recorded only from successful
+                    market-price responses. No simulated prices are used.
+                </p>
 
-    const $ = id => document.getElementById(id);
-
-    const money = (value, currency = 'INR') => {
-        try {
-            return new Intl.NumberFormat('en-IN', {
-                style: 'currency',
-                currency,
-                maximumFractionDigits: 2
-            }).format(Number(value) || 0);
-        } catch {
-            return Number(value || 0).toFixed(2);
-        }
-    };
-
-    function toast(message) {
-        const element = $('toast');
-        element.textContent = message;
-        element.classList.add('show');
-
-        setTimeout(() => element.classList.remove('show'), 3600);
-    }
-
-    function escapeHtml(value) {
-        return String(value ?? '').replace(/[&<>"']/g, char => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;'
-        })[char]);
-    }
-
-    function rowTemplate(data = {}) {
-        const row = document.createElement('div');
-        row.className = 'stockrow';
-
-        row.innerHTML = `
-            <div class="field">
-                <label>SYMBOL</label>
-                <input class="symbolInput" placeholder="e.g. RELIANCE"
-                       maxlength="25">
             </div>
 
-            <div class="field">
-                <label>EXCHANGE</label>
-                <select class="exchangeInput">
-                    <option value="NSE">NSE</option>
-                    <option value="BSE">BSE</option>
-                    <option value="NASDAQ">NASDAQ</option>
-                </select>
+            <div class="card">
+
+                <div class="section-title">
+                    <h2>Pricing Summary</h2>
+                    <span>Latest response</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Request status</span>
+                    <span id="summaryStatus">Waiting</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Requested count</span>
+                    <span id="summaryRequested">0</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Successful count</span>
+                    <span id="summarySuccessful">0</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Provider</span>
+                    <span id="summaryProvider">--</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>Last fetched</span>
+                    <span id="summaryFetched">--</span>
+                </div>
+
+                <div class="monitor-row">
+                    <span>PUT calculations</span>
+                    <span id="totalPuts">0</span>
+                </div>
+
             </div>
 
-            <div class="field">
-                <label>STRIKE (OPTIONAL)</label>
-                <input class="strikeInput" type="number" min="0"
-                       step="any" placeholder="ATM">
+        </section>
+
+        <!-- HISTORY -->
+
+        <section class="card">
+
+            <div class="section-title">
+                <h2>Calculation History</h2>
+
+                <div class="actions" style="margin:0;">
+                    <button class="btn btn-secondary btn-small"
+                            onclick="exportCSV()">
+                        EXPORT HISTORY
+                    </button>
+
+                    <button class="btn btn-danger btn-small"
+                            onclick="clearHistory()">
+                        CLEAR HISTORY
+                    </button>
+                </div>
             </div>
 
-            <div class="field">
-                <label>VOLATILITY</label>
-                <input class="volInput" type="number" min="0.0001"
-                       step="0.01" value="0.25">
-            </div>
+            <div class="table-wrap">
 
-            <div class="field">
-                <label>MATURITY (YEARS)</label>
-                <input class="timeInput" type="number" min="0"
-                       step="0.01" value="0.5">
-            </div>
+                <table class="history-table">
 
-            <div class="field">
-                <label>RISK-FREE RATE</label>
-                <input class="rateInput" type="number"
-                       step="0.001" placeholder="Default">
-            </div>
-
-            <button class="rowremove" title="Remove stock"
-                    aria-label="Remove stock">×</button>
-        `;
-
-        row.querySelector('.symbolInput').value = data.symbol || '';
-        row.querySelector('.exchangeInput').value = data.exchange || 'NSE';
-        row.querySelector('.strikeInput').value = data.strikePrice ?? '';
-        row.querySelector('.volInput').value = data.volatility ?? 0.25;
-        row.querySelector('.timeInput').value = data.timeToMaturity ?? 0.5;
-        row.querySelector('.rateInput').value = data.interestRate ?? '';
-
-        row.querySelector('.rowremove').onclick = () => {
-            row.remove();
-            if (!$('stockRows').children.length) addRow();
-        };
-
-        $('stockRows').appendChild(row);
-    }
-
-    function addRow(data = {}) {
-        rowTemplate(data);
-    }
-
-    function sample() {
-        $('stockRows').innerHTML = '';
-
-        addRow({
-            symbol: 'RELIANCE',
-            exchange: 'NSE',
-            volatility: 0.25,
-            timeToMaturity: 0.5
-        });
-
-        addRow({
-            symbol: 'TCS',
-            exchange: 'BSE',
-            strikePrice: 3500,
-            volatility: 0.22,
-            timeToMaturity: 0.5
-        });
-
-        addRow({
-            symbol: 'AAPL',
-            exchange: 'NASDAQ',
-            strikePrice: 200,
-            volatility: 0.30,
-            timeToMaturity: 0.5,
-            interestRate: 0.04
-        });
-    }
-
-    function collect() {
-        const rows = [...$('stockRows').querySelectorAll('.stockrow')];
-
-        return rows.map(row => {
-            const value = selector =>
-                row.querySelector('.' + selector).value.trim();
-
-            const strike = value('strikeInput');
-            const rate = value('rateInput');
-
-            return {
-                symbol: value('symbolInput').toUpperCase(),
-                exchange: value('exchangeInput'),
-                strikePrice: strike === '' ? null : Number(strike),
-                volatility: Number(value('volInput')),
-                timeToMaturity: Number(value('timeInput')),
-                interestRate: rate === '' ? null : Number(rate)
-            };
-        });
-    }
-
-    function renderResults(data) {
-        latestResults = data.results || [];
-
-        const visible = latestResults.filter(result =>
-            $('showUnavailable').checked ||
-            result.marketDataStatus !== 'UNAVAILABLE'
-        );
-
-        $('resultsBody').innerHTML = visible.length
-            ? visible.map(result => {
-                const good = result.marketDataStatus !== 'UNAVAILABLE';
-                const currency = result.currency ||
-                    (result.exchange === 'NASDAQ' ? 'USD' : 'INR');
-
-                return `
+                    <thead>
                     <tr>
-                        <td>
-                            <span class="symbol">${escapeHtml(result.symbol)}</span>
-                            <span class="exchange">${escapeHtml(result.exchange)}</span>
-                        </td>
-                        <td>${good ? money(result.marketPrice, currency) : '—'}</td>
-                        <td>${good ? money(result.strikePrice, currency) : '—'}</td>
-                        <td class="positive">${good ? money(result.callPrice, currency) : '—'}</td>
-                        <td class="negative">${good ? money(result.putPrice, currency) : '—'}</td>
-                        <td>${(Number(result.volatility) * 100).toFixed(1)}%</td>
-                        <td>${Number(result.timeToMaturity).toFixed(2)}</td>
-                        <td>
-                            <span class="status ${good ? '' : 'warn'}">
-                                ${good ? 'LATEST PRICE' : 'NO DATA'}
-                            </span>
+                        <th>TIME</th>
+                        <th>SYMBOL</th>
+                        <th>EXCHANGE</th>
+                        <th>MARKET PRICE</th>
+                        <th>CALL</th>
+                        <th>PUT</th>
+                    </tr>
+                    </thead>
+
+                    <tbody id="historyBody">
+
+                    <tr>
+                        <td colspan="6" class="empty">
+                            No calculation history available.
                         </td>
                     </tr>
-                `;
-            }).join('')
-            : '<tr><td colspan="8" class="empty">No rows to display.</td></tr>';
 
-        const successful = latestResults.filter(result =>
-            result.marketDataStatus !== 'UNAVAILABLE'
-        );
+                    </tbody>
 
-        $('mRequested').textContent =
-            data.requestedCount ?? latestResults.length;
+                </table>
 
-        $('mReceived').textContent =
-            data.successfulCount ?? successful.length;
+            </div>
 
-        function averageByCurrency(key) {
-            const currencies = [...new Set(
-                successful.map(result => result.currency || 'INR')
-            )];
+        </section>
 
-            return currencies.map(currency => {
-                const group = successful.filter(result =>
-                    (result.currency || 'INR') === currency
-                );
+        <footer class="footer">
+            PANAMAMATRIX QUANTITATIVE PRICING ENGINE
+            <br><br>
+            Market data availability depends on the connected provider,
+            subscription and exchange permissions.
+        </footer>
 
-                const average = group.reduce(
-                    (sum, result) => sum + Number(result[key] || 0), 0
-                ) / group.length;
+    </main>
 
-                return money(average, currency);
-            }).join(' · ');
-        }
+</div>
 
-        $('mCall').textContent =
-            successful.length ? averageByCurrency('callPrice') : '—';
+<script>
 
-        $('mPut').textContent =
-            successful.length ? averageByCurrency('putPrice') : '—';
+    const API_URL = "/api/pricing/multiple";
 
-        $('resultCaption').textContent =
-            `${data.status || 'RESULTS'} · ${successful.length} of ${latestResults.length} prices returned`;
+    const HISTORY_KEY = "panamamatrix_pricing_history_v1";
 
-        $('fetchInfo').textContent =
-            `Provider: ${data.provider || 'Twelve Data'} · Server batch time: ${
-                data.fetchedAt
-                    ? new Date(data.fetchedAt).toLocaleString()
-                    : 'not supplied'
-            }.`;
+    let stocks = [];
+
+    let latestResults = [];
+
+    let history = loadHistory();
+
+    let refreshTimer = null;
+
+    let isCalculating = false;
+
+    // CLOCK
+
+    function updateClock() {
+
+        document.getElementById("clock").textContent =
+            new Date().toLocaleString("en-IN", {
+                dateStyle: "medium",
+                timeStyle: "medium"
+            });
     }
 
-    async function calculate() {
+    setInterval(updateClock, 1000);
+    updateClock();
 
-        if (busy) {
-            toast('A pricing request is already running.');
-            return;
+    // MESSAGE
+
+    function showMessage(message, type) {
+
+        const box = document.getElementById("messageBox");
+
+        box.textContent = message;
+        box.className = "message " + type;
+
+        if (type === "success") {
+            setTimeout(() => {
+                box.className = "message";
+            }, 5000);
         }
+    }
 
-        const now = Date.now();
-        const elapsed = now - lastRequestAt;
+    // STOCK MANAGEMENT
 
-        if (lastRequestAt > 0 && elapsed < MIN_REQUEST_GAP_MS) {
-            const remaining = Math.ceil(
-                (MIN_REQUEST_GAP_MS - elapsed) / 1000
-            );
+    function addStock(
+        symbol = "",
+        exchange = "NASDAQ",
+        strike = "",
+        volatility = null,
+        maturity = null
+    ) {
 
-            toast(`Please wait ${remaining} seconds before another request.`);
-            return;
+        stocks.push({
+            id: crypto.randomUUID(),
+            symbol: symbol,
+            exchange: exchange,
+            strikePrice: strike,
+            volatility: volatility,
+            timeToMaturity: maturity
+        });
+
+        renderStocks();
+    }
+
+    function removeStock(id) {
+
+        stocks = stocks.filter(stock => stock.id !== id);
+
+        renderStocks();
+    }
+
+    function updateStock(id, field, value) {
+
+        const stock = stocks.find(item => item.id === id);
+
+        if (stock) {
+            stock[field] = value;
         }
+    }
 
-        const stocks = collect();
+    function renderStocks() {
 
-        if (!stocks.length || stocks.some(stock => !stock.symbol)) {
-            toast('Enter a symbol for every stock row.');
-            return;
-        }
+        const container = document.getElementById("stockList");
 
-        if (stocks.some(stock =>
-            !Number.isFinite(stock.volatility) ||
-            stock.volatility <= 0 ||
-            !Number.isFinite(stock.timeToMaturity) ||
-            stock.timeToMaturity < 0 ||
-            (stock.strikePrice !== null &&
-                (!Number.isFinite(stock.strikePrice) || stock.strikePrice <= 0)) ||
-            (stock.interestRate !== null &&
-                !Number.isFinite(stock.interestRate))
-        )) {
-            toast('Check your strike, volatility, maturity and rate values.');
-            return;
-        }
+        container.innerHTML = "";
 
-        const rate = Number($('defaultRate').value);
+        stocks.forEach(stock => {
 
-        if (!Number.isFinite(rate)) {
-            toast('Enter a valid default interest rate.');
-            return;
-        }
+            const item = document.createElement("div");
 
-        busy = true;
-        lastRequestAt = Date.now();
+            item.className = "stock-item";
 
-        $('calculateBtn').disabled = true;
-        $('refreshBtn').disabled = true;
-        $('calculateBtn').innerHTML =
-            '<span class="loading"></span>Calculating…';
+            item.innerHTML = `
+                <div class="stock-heading">
 
-        $('connection').textContent = 'Fetching market data';
-        $('connectionDot').classList.remove('error');
+                    <div>
+                        <strong>Stock Instrument</strong>
+                        <small>${escapeHTML(stock.exchange)}</small>
+                    </div>
 
-        try {
-            const response = await fetch(API, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    interestRate: rate,
-                    stocks
-                })
+                    <button class="btn btn-danger btn-small"
+                            data-remove="${stock.id}">
+                        REMOVE
+                    </button>
+
+                </div>
+
+                <div class="stock-fields">
+
+                    <div>
+                        <label>Symbol</label>
+                        <input data-id="${stock.id}"
+                               data-field="symbol"
+                               value="${escapeHTML(stock.symbol)}"
+                               placeholder="AAPL">
+                    </div>
+
+                    <div>
+                        <label>Exchange</label>
+                        <select data-id="${stock.id}"
+                                data-field="exchange">
+
+                            <option value="NSE"
+                                ${stock.exchange === "NSE" ? "selected" : ""}>
+                                NSE
+                            </option>
+
+                            <option value="BSE"
+                                ${stock.exchange === "BSE" ? "selected" : ""}>
+                                BSE
+                            </option>
+
+                            <option value="NASDAQ"
+                                ${stock.exchange === "NASDAQ" ? "selected" : ""}>
+                                NASDAQ
+                            </option>
+
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Strike Price (optional)</label>
+                        <input type="number"
+                               min="0"
+                               step="any"
+                               data-id="${stock.id}"
+                               data-field="strikePrice"
+                               value="${stock.strikePrice}"
+                               placeholder="Market price">
+                    </div>
+
+                    <div>
+                        <label>Volatility (decimal)</label>
+                        <input type="number"
+                               min="0.001"
+                               step="0.01"
+                               data-id="${stock.id}"
+                               data-field="volatility"
+                               value="${stock.volatility ?? ""}"
+                               placeholder="Default">
+                    </div>
+
+                    <div>
+                        <label>Maturity (years)</label>
+                        <input type="number"
+                               min="0.001"
+                               step="0.1"
+                               data-id="${stock.id}"
+                               data-field="timeToMaturity"
+                               value="${stock.timeToMaturity ?? ""}"
+                               placeholder="Default">
+                    </div>
+
+                </div>
+            `;
+
+            container.appendChild(item);
+        });
+
+        container.querySelectorAll("[data-field]").forEach(element => {
+
+            element.addEventListener("input", event => {
+
+                const id = event.target.dataset.id;
+                const field = event.target.dataset.field;
+
+                updateStock(id, field, event.target.value);
+
             });
 
-            const payload = await response.json();
+            element.addEventListener("change", event => {
 
-            if (!response.ok) {
-                const message = payload.message ||
-                    `Request failed (${response.status})`;
+                const id = event.target.dataset.id;
+                const field = event.target.dataset.field;
 
-                if (response.status === 429) {
-                    $('connection').textContent = 'API quota exceeded';
-                    throw new Error('Twelve Data API limit reached. Wait before retrying. ' + message);
-                }
+                updateStock(id, field, event.target.value);
 
-                if (response.status === 401) {
-                    $('connection').textContent = 'API authentication failed';
-                    throw new Error('Check your Twelve Data API key.');
-                }
+            });
+        });
 
-                throw new Error(message);
+        container.querySelectorAll("[data-remove]").forEach(button => {
+
+            button.addEventListener("click", () => {
+                removeStock(button.dataset.remove);
+            });
+
+        });
+
+        document.getElementById("totalStocks").textContent =
+            stocks.length;
+    }
+
+    function loadSampleBasket() {
+
+        stocks = [];
+
+        addStock("RELIANCE", "NSE");
+        addStock("TCS", "BSE");
+        addStock("AAPL", "NASDAQ");
+
+        showMessage("Sample basket loaded.", "success");
+    }
+
+    function resetBasket() {
+
+        stocks = [];
+
+        renderStocks();
+
+        latestResults = [];
+
+        renderResults();
+
+        showMessage("Basket reset successfully.", "success");
+    }
+
+    // VALIDATION AND REQUEST
+
+    function getNumber(id, label, minimum) {
+
+        const value = Number(document.getElementById(id).value);
+
+        if (!Number.isFinite(value) || value < minimum) {
+            throw new Error(label + " must be at least " + minimum + ".");
+        }
+
+        return value;
+    }
+
+    function buildRequest() {
+
+        if (stocks.length === 0) {
+            throw new Error("Please add at least one stock.");
+        }
+
+        if (stocks.length > 30) {
+            throw new Error("Maximum 30 stocks are allowed.");
+        }
+
+        const interestRate = getNumber(
+            "defaultRate",
+            "Risk-free rate",
+            0
+        );
+
+        const defaultVolatility = getNumber(
+            "defaultVolatility",
+            "Default volatility",
+            0.001
+        );
+
+        const defaultMaturity = getNumber(
+            "defaultMaturity",
+            "Default maturity",
+            0.001
+        );
+
+        const requestStocks = stocks.map(stock => {
+
+            const symbol = stock.symbol.trim().toUpperCase();
+
+            if (!/^[A-Z0-9._-]{1,25}$/.test(symbol)) {
+                throw new Error(
+                    "Invalid stock symbol: " + stock.symbol
+                );
             }
 
-            renderResults(payload);
+            const exchange = stock.exchange.toUpperCase();
 
-            $('connection').textContent = 'Last request successful';
+            if (!["NSE", "BSE", "NASDAQ"].includes(exchange)) {
+                throw new Error("Unsupported exchange: " + exchange);
+            }
 
-            toast(
-                `Received ${payload.successfulCount} of ${payload.requestedCount} prices.`
+            const volatility = stock.volatility === null ||
+                    stock.volatility === ""
+                ? defaultVolatility
+                : Number(stock.volatility);
+
+            const maturity = stock.timeToMaturity === null ||
+                    stock.timeToMaturity === ""
+                ? defaultMaturity
+                : Number(stock.timeToMaturity);
+
+            const strike = stock.strikePrice === ""
+                ? null
+                : Number(stock.strikePrice);
+
+            if (!Number.isFinite(volatility) || volatility <= 0) {
+                throw new Error("Volatility must be positive for " + symbol);
+            }
+
+            if (!Number.isFinite(maturity) || maturity <= 0) {
+                throw new Error("Maturity must be positive for " + symbol);
+            }
+
+            if (strike !== null &&
+                (!Number.isFinite(strike) || strike <= 0)) {
+                throw new Error("Strike price must be positive for " + symbol);
+            }
+
+            return {
+                symbol: symbol,
+                exchange: exchange,
+                strikePrice: strike,
+                volatility: volatility,
+                timeToMaturity: maturity,
+                interestRate: null
+            };
+        });
+
+        return {
+            interestRate: interestRate,
+            stocks: requestStocks
+        };
+    }
+
+    async function calculatePrices() {
+
+        if (isCalculating) {
+            return;
+        }
+
+        let payload;
+
+        try {
+            payload = buildRequest();
+        } catch (error) {
+            showMessage(error.message, "error");
+            return;
+        }
+
+        isCalculating = true;
+
+        const button = document.getElementById("calculateBtn");
+
+        button.disabled = true;
+        button.textContent = "CALCULATING...";
+
+        const start = performance.now();
+
+        document.getElementById("lastRequest").textContent =
+            new Date().toLocaleTimeString();
+
+        try {
+
+            const response = await fetch(API_URL, {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
+
+                body: JSON.stringify(payload)
+
+            });
+
+            const elapsed = Math.round(performance.now() - start);
+
+            document.getElementById("apiTime").textContent =
+                elapsed + " ms";
+
+            if (!response.ok) {
+
+                const errorText = await response.text();
+
+                throw new Error(
+                    "Backend HTTP " + response.status + ": " +
+                    errorText.substring(0, 250)
+                );
+            }
+
+            const data = await response.json();
+
+            if (!Array.isArray(data.results)) {
+                throw new Error(
+                    "Unexpected API response: results array not found."
+                );
+            }
+
+            latestResults = data.results;
+
+            document.getElementById("connectionText").textContent =
+                "API Connected";
+
+            document.getElementById("connectionDot").style.background =
+                "var(--green)";
+
+            document.getElementById("backendStatus").textContent =
+                "ONLINE";
+
+            document.getElementById("backendStatus").className = "green";
+
+            document.getElementById("sidebarStatus").textContent =
+                "Backend connection active";
+
+            updateDashboard(data, elapsed);
+
+            saveSuccessfulResults(data.results);
+
+            renderResults();
+
+            renderHistory();
+
+            updateChartSymbols();
+
+            drawChart();
+
+            showMessage(
+                "Pricing request completed. Check individual stock statuses.",
+                "success"
             );
 
         } catch (error) {
-            $('connection').textContent = 'Request error';
-            $('connectionDot').classList.add('error');
-            toast(error.message || 'Unable to calculate stocks.');
+
+            document.getElementById("connectionText").textContent =
+                "API Error";
+
+            document.getElementById("connectionDot").style.background =
+                "var(--red)";
+
+            document.getElementById("backendStatus").textContent =
+                "ERROR";
+
+            document.getElementById("backendStatus").className = "red";
+
+            document.getElementById("sidebarStatus").textContent =
+                "Backend request failed";
+
+            document.getElementById("providerStatus").textContent =
+                "Request failed";
+
+            showMessage(error.message, "error");
 
         } finally {
-            busy = false;
-            $('calculateBtn').disabled = false;
-            $('refreshBtn').disabled = false;
-            $('calculateBtn').textContent = 'Calculate all stocks ↗';
+
+            isCalculating = false;
+
+            button.disabled = false;
+            button.textContent = "▶ CALCULATE PRICES";
         }
     }
 
-    function setAutoRefresh() {
+    // DASHBOARD METRICS
+
+    function isSuccessful(result) {
+
+        return result.marketDataStatus === "LATEST_PRICE"
+            && Number.isFinite(Number(result.marketPrice))
+            && Number(result.marketPrice) > 0;
+    }
+
+    function updateDashboard(data, elapsed) {
+
+        const successful = data.results.filter(isSuccessful);
+
+        document.getElementById("totalStocks").textContent =
+            data.requestedCount ?? data.results.length;
+
+        document.getElementById("successfulStocks").textContent =
+            data.successfulCount ?? successful.length;
+
+        document.getElementById("successCount").textContent =
+            successful.length;
+
+        document.getElementById("errorCount").textContent =
+            data.results.length - successful.length;
+
+        document.getElementById("totalCalls").textContent =
+            successful.length;
+
+        document.getElementById("totalPuts").textContent =
+            successful.length;
+
+        document.getElementById("apiTime").textContent =
+            elapsed + " ms";
+
+        document.getElementById("summaryStatus").textContent =
+            data.status ?? "COMPLETED";
+
+        document.getElementById("summaryRequested").textContent =
+            data.requestedCount ?? data.results.length;
+
+        document.getElementById("summarySuccessful").textContent =
+            data.successfulCount ?? successful.length;
+
+        document.getElementById("summaryProvider").textContent =
+            data.provider ?? "Market Data API";
+
+        document.getElementById("summaryFetched").textContent =
+            formatDate(data.fetchedAt);
+
+        document.getElementById("providerStatus").textContent =
+            data.status ?? "Response received";
+    }
+
+    // RESULTS TABLE
+
+    function renderResults() {
+
+        const tbody = document.getElementById("resultsBody");
+
+        tbody.innerHTML = "";
+
+        const showUnavailable =
+            document.getElementById("showUnavailable").checked;
+
+        const visibleResults = latestResults.filter(result =>
+            showUnavailable || isSuccessful(result)
+        );
+
+        if (visibleResults.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="empty">
+                        No pricing results available.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        visibleResults.forEach(result => {
+
+            const successful = isSuccessful(result);
+
+            const currency = result.currency === "USD"
+                ? "$"
+                : result.currency === "INR"
+                    ? "₹"
+                    : "";
+
+            const statusClass = successful
+                ? "status-success"
+                : "status-error";
+
+            const statusText = successful
+                ? "SUCCESS"
+                : (result.marketDataStatus || "UNAVAILABLE");
+
+            const tr = document.createElement("tr");
+
+            tr.innerHTML = `
+                <td><strong>${escapeHTML(result.symbol)}</strong></td>
+
+                <td>${escapeHTML(result.exchange)}</td>
+
+                <td>${successful
+                    ? currency + formatNumber(result.marketPrice)
+                    : "--"}</td>
+
+                <td>${successful
+                    ? currency + formatNumber(result.strikePrice)
+                    : "--"}</td>
+
+                <td class="green">${successful
+                    ? currency + formatNumber(result.callPrice)
+                    : "--"}</td>
+
+                <td class="cyan">${successful
+                    ? currency + formatNumber(result.putPrice)
+                    : "--"}</td>
+
+                <td>${formatNumber(result.volatility)}</td>
+
+                <td>${formatNumber(result.timeToMaturity)} Y</td>
+
+                <td>
+                    <span class="status ${statusClass}">
+                        ${escapeHTML(statusText)}
+                    </span>
+                </td>
+            `;
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    // HISTORY STORAGE
+
+    function loadHistory() {
+
+        try {
+
+            const saved = localStorage.getItem(HISTORY_KEY);
+
+            return saved ? JSON.parse(saved) : [];
+
+        } catch {
+            return [];
+        }
+    }
+
+    function saveSuccessfulResults(results) {
+
+        const timestamp = new Date().toISOString();
+
+        results.filter(isSuccessful).forEach(result => {
+
+            history.unshift({
+
+                timestamp: timestamp,
+
+                symbol: result.symbol,
+                exchange: result.exchange,
+
+                marketPrice: result.marketPrice,
+                callPrice: result.callPrice,
+                putPrice: result.putPrice,
+
+                currency: result.currency
+
+            });
+
+        });
+
+        history = history.slice(0, 200);
+
+        localStorage.setItem(
+            HISTORY_KEY,
+            JSON.stringify(history)
+        );
+    }
+
+    function renderHistory() {
+
+        const tbody = document.getElementById("historyBody");
+
+        tbody.innerHTML = "";
+
+        if (history.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="empty">
+                        No calculation history available.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        history.slice(0, 20).forEach(item => {
+
+            const currency = item.currency === "USD" ? "$" : "₹";
+
+            const tr = document.createElement("tr");
+
+            tr.innerHTML = `
+                <td>${formatDate(item.timestamp)}</td>
+                <td>${escapeHTML(item.symbol)}</td>
+                <td>${escapeHTML(item.exchange)}</td>
+                <td>${currency}${formatNumber(item.marketPrice)}</td>
+                <td class="green">${currency}${formatNumber(item.callPrice)}</td>
+                <td class="cyan">${currency}${formatNumber(item.putPrice)}</td>
+            `;
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    function clearHistory() {
+
+        if (!confirm("Clear all calculation history?")) {
+            return;
+        }
+
+        history = [];
+
+        localStorage.removeItem(HISTORY_KEY);
+
+        renderHistory();
+
+        updateChartSymbols();
+
+        drawChart();
+
+        showMessage("Calculation history cleared.", "success");
+    }
+
+    // CSV EXPORT
+
+    function exportCSV() {
+
+        if (history.length === 0) {
+
+            showMessage("No history available to export.", "error");
+
+            return;
+        }
+
+        const headers = [
+            "Timestamp",
+            "Symbol",
+            "Exchange",
+            "Currency",
+            "Market Price",
+            "Strike Price",
+            "CALL Price",
+            "PUT Price"
+        ];
+
+        const rows = history.map(item => [
+
+            item.timestamp,
+            item.symbol,
+            item.exchange,
+            item.currency ?? "",
+            item.marketPrice,
+            "",
+            item.callPrice,
+            item.putPrice
+
+        ]);
+
+        const csv = [
+            headers,
+            ...rows
+        ].map(row =>
+            row.map(value =>
+                '"' + String(value ?? "").replaceAll('"', '""') + '"'
+            ).join(",")
+        ).join("\n");
+
+        const blob = new Blob(
+            [csv],
+            { type: "text/csv;charset=utf-8;" }
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = "PanamaMatrix_Pricing_History.csv";
+
+        link.click();
+
+        URL.revokeObjectURL(url);
+    }
+
+    // CHART
+
+    function updateChartSymbols() {
+
+        const select = document.getElementById("chartSymbol");
+
+        const selected = select.value;
+
+        const symbols = [
+            ...new Set(history.map(item => item.symbol))
+        ];
+
+        select.innerHTML = '<option value="ALL">All symbols</option>';
+
+        symbols.forEach(symbol => {
+
+            const option = document.createElement("option");
+
+            option.value = symbol;
+            option.textContent = symbol;
+
+            select.appendChild(option);
+        });
+
+        if (symbols.includes(selected)) {
+            select.value = selected;
+        }
+    }
+
+    function drawChart() {
+
+        const canvas = document.getElementById("priceChart");
+
+        const ctx = canvas.getContext("2d");
+
+        const rect = canvas.getBoundingClientRect();
+
+        const width = Math.max(280, rect.width);
+        const height = Math.max(200, rect.height);
+
+        const ratio = window.devicePixelRatio || 1;
+
+        canvas.width = width * ratio;
+        canvas.height = height * ratio;
+
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+        ctx.clearRect(0, 0, width, height);
+
+        const selected =
+            document.getElementById("chartSymbol").value;
+
+        let records = [...history].reverse();
+
+        if (selected !== "ALL") {
+            records = records.filter(item => item.symbol === selected);
+        }
+
+        if (records.length === 0) {
+
+            ctx.fillStyle = "#8293ad";
+            ctx.font = "12px Arial";
+            ctx.textAlign = "center";
+
+            ctx.fillText(
+                "No successful market-price history yet",
+                width / 2,
+                height / 2
+            );
+
+            return;
+        }
+
+        const values = records.map(item =>
+            Number(item.marketPrice)
+        ).filter(value =>
+            Number.isFinite(value) && value > 0
+        );
+
+        if (values.length === 0) {
+            return;
+        }
+
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+
+        const range = Math.max(max - min, max * 0.02, 0.01);
+
+        const left = 48;
+        const right = width - 15;
+        const top = 20;
+        const bottom = height - 30;
+
+        ctx.strokeStyle = "#263650";
+        ctx.lineWidth = 1;
+
+        for (let i = 0; i <= 4; i++) {
+
+            const y = top + (bottom - top) * i / 4;
+
+            ctx.beginPath();
+            ctx.moveTo(left, y);
+            ctx.lineTo(right, y);
+            ctx.stroke();
+
+            const value = max - range * i / 4;
+
+            ctx.fillStyle = "#8293ad";
+            ctx.font = "10px Arial";
+            ctx.textAlign = "right";
+
+            ctx.fillText(
+                value.toFixed(2),
+                left - 7,
+                y + 3
+            );
+        }
+
+        const points = values.map((value, index) => {
+
+            const x = values.length === 1
+                ? (left + right) / 2
+                : left + (right - left) *
+                    index / (values.length - 1);
+
+            const y = bottom -
+                ((value - min) / range) *
+                (bottom - top);
+
+            return { x, y };
+        });
+
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 2.5;
+
+        ctx.beginPath();
+
+        points.forEach((point, index) => {
+
+            if (index === 0) {
+                ctx.moveTo(point.x, point.y);
+            } else {
+                ctx.lineTo(point.x, point.y);
+            }
+        });
+
+        ctx.stroke();
+
+        points.forEach(point => {
+
+            ctx.beginPath();
+
+            ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
+
+            ctx.fillStyle = "#22d3ee";
+
+            ctx.fill();
+        });
+
+        ctx.fillStyle = "#8293ad";
+        ctx.font = "10px Arial";
+        ctx.textAlign = "left";
+
+        ctx.fillText(
+            "Actual successful provider prices",
+            left,
+            height - 7
+        );
+    }
+
+    // AUTO REFRESH
+
+    function changeRefreshMode() {
 
         if (refreshTimer) {
             clearInterval(refreshTimer);
             refreshTimer = null;
         }
 
-        if (!$('autoRefresh').checked) {
-            toast('Automatic refresh disabled.');
-            return;
-        }
-
-        const seconds = Number($('refreshInterval').value);
-
-        if (seconds < 60) {
-            toast('Minimum automatic refresh interval is 60 seconds.');
-            $('autoRefresh').checked = false;
-            return;
-        }
-
-        refreshTimer = setInterval(() => {
-            calculate();
-        }, seconds * 1000);
-
-        toast(`Automatic refresh enabled: every ${seconds} seconds.`);
-    }
-
-    function exportCsv() {
-
-        if (!latestResults.length) {
-            toast('There are no results to export yet.');
-            return;
-        }
-
-        const columns = [
-            'symbol',
-            'exchange',
-            'currency',
-            'marketPrice',
-            'strikePrice',
-            'callPrice',
-            'putPrice',
-            'volatility',
-            'timeToMaturity',
-            'interestRate',
-            'marketDataStatus',
-            'priceFetchedAt'
-        ];
-
-        const lines = [
-            columns.join(','),
-            ...latestResults.map(result =>
-                columns.map(key => JSON.stringify(result[key] ?? '')).join(',')
-            )
-        ];
-
-        const blob = new Blob(
-            [lines.join('\n')],
-            { type: 'text/csv;charset=utf-8;' }
+        const interval = Number(
+            document.getElementById("refreshMode").value
         );
 
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
+        if (interval > 0) {
 
-        link.href = url;
-        link.download = 'panamamatrix-pricing-results.csv';
-        link.click();
+            refreshTimer = setInterval(() => {
 
-        URL.revokeObjectURL(url);
-        toast('CSV export completed.');
-    }
+                calculatePrices();
 
-    // Event listeners
-    $('addBtn').onclick = () => addRow();
-    $('sampleBtn').onclick = sample;
-    $('calculateBtn').onclick = calculate;
-    $('refreshBtn').onclick = calculate;
-    $('exportBtn').onclick = exportCsv;
+            }, interval);
 
-    $('showUnavailable').onchange = () => {
-        renderResults({
-            results: latestResults,
-            requestedCount: latestResults.length,
-            successfulCount: latestResults.filter(
-                result => result.marketDataStatus !== 'UNAVAILABLE'
-            ).length,
-            status: 'RESULTS'
-        });
-    };
-
-    $('autoRefresh').onchange = setAutoRefresh;
-    $('refreshInterval').onchange = () => {
-        if ($('autoRefresh').checked) {
-            setAutoRefresh();
-        }
-    };
-
-    // Initial dashboard
-    sample();
-
-    setInterval(() => {
-        $('clock').textContent = new Date().toLocaleTimeString();
-    }, 1000);
-
-    $('clock').textContent = new Date().toLocaleTimeString();
-</script>
-</body>
-</html>
-=======
-
-<header>
-    <h2>PanamaMatrix</h2>
-    <span>Quantitative Pricing Engine</span>
-</header>
-
-<div class="container">
-
-    <section class="hero">
-        <h1>Financial Pricing Dashboard</h1>
-        <p>
-            Analyze financial options using Black-Scholes,
-            Monte Carlo simulation, Project Panama and Vector API.
-        </p>
-    </section>
-
-    <section class="dashboard">
-
-        <div class="card">
-            <h3>Option Pricing Calculator</h3>
-
-            <label>Stock Price (S)</label>
-            <input type="number" id="stockPrice"
-                   value="100" min="0" step="any">
-
-            <label>Strike Price (K)</label>
-            <input type="number" id="strikePrice"
-                   value="105" min="0" step="any">
-
-            <label>Time to Maturity (Years)</label>
-            <input type="number" id="timeToMaturity"
-                   value="1" min="0.000001" step="any">
-
-            <label>Risk-Free Rate</label>
-            <input type="number" id="riskFreeRate"
-                   value="0.05" step="any">
-
-            <label>Volatility</label>
-            <input type="number" id="volatility"
-                   value="0.2" min="0.000001" step="any">
-
-            <div class="buttons">
-                <button onclick="calculate('call')">
-                    Calculate Call
-                </button>
-
-                <button class="put"
-                        onclick="calculate('put')">
-                    Calculate Put
-                </button>
-            </div>
-        </div>
-
-        <div class="card">
-            <h3>Calculation Results</h3>
-
-            <div class="result" id="result">
-                <h4>Waiting for calculation...</h4>
-                <p>Enter financial values and select an option.</p>
-            </div>
-        </div>
-
-    </section>
-
-    <section class="modules">
-
-        <div class="module">
-            <h3>Financial Pricing</h3>
-            <p>
-                Black-Scholes model, Monte Carlo simulation
-                and option Greeks.
-            </p>
-        </div>
-
-        <div class="module">
-            <h3>Project Panama</h3>
-            <p>
-                Off-Heap memory management using Arena,
-                MemorySegment and FFM API.
-            </p>
-        </div>
-
-        <div class="module">
-            <h3>Vector API</h3>
-            <p>
-                SIMD processing and accelerated numerical
-                computations.
-            </p>
-        </div>
-
-    </section>
-
-</div>
-
-<footer>
-    PanamaMatrix | Off-Heap Quantitative Pricing Engine
-    <br><br>
-    Developed using Java 21 and Spring Boot
-</footer>
-
-<script>
-    async function calculate(optionType) {
-
-        const result = document.getElementById("result");
-
-        const data = {
-            stockPrice: Number(document.getElementById("stockPrice").value),
-            strikePrice: Number(document.getElementById("strikePrice").value),
-            timeToMaturity: Number(document.getElementById("timeToMaturity").value),
-            riskFreeRate: Number(document.getElementById("riskFreeRate").value),
-            volatility: Number(document.getElementById("volatility").value)
-        };
-
-        if (Object.values(data).some(v => !Number.isFinite(v)) ||
-            data.stockPrice <= 0 ||
-            data.strikePrice <= 0 ||
-            data.timeToMaturity <= 0 ||
-            data.volatility <= 0) {
-
-            result.innerHTML = "<h4>Invalid Input</h4><p>Please enter valid positive values for stock price, strike price, maturity and volatility.</p>";
-            return;
-        }
-
-        result.innerHTML = "<h4>Calculating...</h4>";
-
-        try {
-            const response = await fetch(
-                `/api/pricing/${optionType}`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(data)
-                }
+            showMessage(
+                "Automatic refresh enabled.",
+                "success"
             );
 
-            const responseText = await response.text();
+        } else {
 
-            if (!response.ok) {
-                throw new Error(responseText || `HTTP ${response.status}`);
-            }
-
-            let output;
-
-            try {
-                output = JSON.parse(responseText);
-            } catch {
-                output = responseText;
-            }
-
-            result.innerHTML =
-                "<h4>" + optionType.toUpperCase() +
-                " Option Result</h4><pre></pre>";
-
-            result.querySelector("pre").textContent =
-                typeof output === "string"
-                    ? output
-                    : JSON.stringify(output, null, 2);
-
-        } catch (error) {
-            result.innerHTML =
-                "<h4>API Connection Error</h4><pre></pre>";
-
-            result.querySelector("pre").textContent =
-                error.message;
+            showMessage(
+                "Automatic refresh disabled.",
+                "success"
+            );
         }
     }
+
+    // BACKEND CONNECTION CHECK
+
+    async function checkBackend() {
+
+        try {
+
+            const response = await fetch("/api/pricing/multiple", {
+                method: "OPTIONS"
+            });
+
+            // OPTIONS may not be implemented as a health endpoint.
+            // A reachable HTTP response still confirms server availability.
+
+            if (response.status < 500) {
+
+                document.getElementById("backendStatus").textContent =
+                    "ONLINE";
+
+                document.getElementById("backendStatus").className =
+                    "green";
+
+                document.getElementById("connectionText").textContent =
+                    "Server Reachable";
+
+                document.getElementById("connectionDot").style.background =
+                    "var(--green)";
+
+            } else {
+
+                throw new Error("Server unavailable");
+            }
+
+        } catch {
+
+            document.getElementById("backendStatus").textContent =
+                "CHECK REQUIRED";
+
+            document.getElementById("backendStatus").className =
+                "yellow";
+
+            document.getElementById("connectionText").textContent =
+                "Not Confirmed";
+
+            document.getElementById("connectionDot").style.background =
+                "var(--yellow)";
+        }
+    }
+
+    // HELPERS
+
+    function formatNumber(value) {
+
+        if (value === null ||
+            value === undefined ||
+            value === "" ||
+            !Number.isFinite(Number(value))) {
+            return "--";
+        }
+
+        return Number(value).toFixed(2);
+    }
+
+    function formatDate(value) {
+
+        if (!value) {
+            return "--";
+        }
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return "--";
+        }
+
+        return date.toLocaleString("en-IN");
+    }
+
+    function escapeHTML(value) {
+
+        return String(value ?? "").replace(/[&<>"']/g, character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[character]);
+    }
+
+    // INITIALIZATION
+
+    function initialize() {
+
+        loadSampleBasket();
+
+        renderHistory();
+
+        updateChartSymbols();
+
+        drawChart();
+
+        checkBackend();
+
+    }
+
+    window.addEventListener("resize", drawChart);
+
+    initialize();
+
 </script>
 
 </body>
 </html>
->>>>>>> e2c5bf3c75f71c65bdf1abe22000bf4f103ec431
+
