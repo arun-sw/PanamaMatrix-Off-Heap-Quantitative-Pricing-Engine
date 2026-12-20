@@ -2,11 +2,14 @@ package com.panamamatrix;
 
 import com.panamamatrix.nativebridge.NativeMathEngine;
 import com.panamamatrix.vector.ScalarMathEngine;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -56,6 +59,38 @@ class NativeMathEngineTest {
         var failure = assertThrows(IllegalArgumentException.class,
                 () -> new NativeMathEngine(directory.resolve("nonexistent")));
         assertTrue(failure.getMessage().contains("Native library not found"));
+    }
+
+    @Test
+    void nativeDotReadsOnlyTheRequestedFloatsFromCallerOwnedBuffers() {
+        try (var arena = Arena.ofConfined(); var engine = new NativeMathEngine(nativeLibrary())) {
+            var left = arena.allocateFrom(JAVA_FLOAT, 100f, 2f, -4f, 100f).asSlice(Float.BYTES);
+            var right = arena.allocateFrom(JAVA_FLOAT, 3f, -1f, 100f);
+            assertEquals(0f, engine.dot(left, right, 0));
+            assertEquals(10f, engine.dot(left.asReadOnly(), right.asReadOnly(), 2));
+            assertArrayEquals(new float[]{2f, -4f, 100f}, left.toArray(JAVA_FLOAT));
+            assertArrayEquals(new float[]{3f, -1f, 100f}, right.toArray(JAVA_FLOAT));
+        }
+    }
+
+    @Test
+    void nativeDotRejectsInvalidBuffersBeforeCallingC() {
+        try (var arena = Arena.ofConfined(); var engine = new NativeMathEngine(nativeLibrary())) {
+            var input = arena.allocate(JAVA_FLOAT, 2);
+            assertThrows(IllegalArgumentException.class, () -> engine.dot(input, input, -1));
+            assertThrows(IllegalArgumentException.class, () -> engine.dot(input, input, 3));
+            assertThrows(IllegalArgumentException.class, () -> engine.dot(null, input, 1));
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.dot(MemorySegment.ofArray(new float[2]), input, 1));
+            assertThrows(IllegalArgumentException.class, () -> engine.dot(input.asSlice(1), input, 1));
+            MemorySegment closed;
+            try (var other = Arena.ofConfined()) {
+                closed = other.allocate(JAVA_FLOAT, 1);
+            }
+            assertThrows(IllegalStateException.class, () -> engine.dot(closed, input, 1));
+            engine.close();
+            assertThrows(IllegalStateException.class, () -> engine.dot(input, input, 1));
+        }
     }
 
     private static Path nativeLibrary() {

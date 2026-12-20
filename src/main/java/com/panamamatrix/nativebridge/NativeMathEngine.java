@@ -68,11 +68,43 @@ public final class NativeMathEngine implements AutoCloseable {
         try (Arena arguments = Arena.ofConfined()) {
             MemorySegment a = arguments.allocateFrom(JAVA_FLOAT, left);
             MemorySegment b = arguments.allocateFrom(JAVA_FLOAT, right);
-            try {
-                return (float) dot.invokeExact(a, b, length);
-            } catch (Throwable failure) {
-                throw callFailed("panama_dot_f32", failure);
-            }
+            return invokeDot(a, b, length);
+        }
+    }
+
+    /**
+     * Reads the first {@code length} native-order floats from each aligned native
+     * segment without copying. The caller owns both segments and must keep them
+     * alive and unmodified during the call.
+     */
+    public synchronized float dot(MemorySegment left, MemorySegment right, int length) {
+        checkOpen();
+        if (length < 0) throw new IllegalArgumentException("Element count must be non-negative");
+        long bytes = (long) length * Float.BYTES;
+        validateDotInput(left, bytes);
+        validateDotInput(right, bytes);
+        return length == 0 ? 0.0f : invokeDot(left, right, length);
+    }
+
+    private static void validateDotInput(MemorySegment segment, long bytes) {
+        if (segment == null || !segment.isNative() || segment.byteSize() < bytes) {
+            throw new IllegalArgumentException("Expected a native segment of sufficient size");
+        }
+        if (!segment.scope().isAlive()) throw new IllegalStateException("Input segment is closed");
+        if (!segment.isAccessibleBy(Thread.currentThread())) {
+            throw new IllegalArgumentException("Input segment is not accessible from this thread");
+        }
+        if (bytes > 0 && (segment.address() == 0
+                || segment.address() % JAVA_FLOAT.byteAlignment() != 0)) {
+            throw new IllegalArgumentException("Expected a non-null, float-aligned address");
+        }
+    }
+
+    private float invokeDot(MemorySegment left, MemorySegment right, int length) {
+        try {
+            return (float) dot.invokeExact(left, right, length);
+        } catch (Throwable failure) {
+            throw callFailed("panama_dot_f32", failure);
         }
     }
 

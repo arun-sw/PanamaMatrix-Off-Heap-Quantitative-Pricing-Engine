@@ -76,7 +76,8 @@ class DotProductParityTest {
             MemorySegment a = arena.allocateFrom(JAVA_FLOAT, left);
             MemorySegment b = arena.allocateFrom(JAVA_FLOAT, right);
             assertEquals(expected, OffHeapVectorEngine.dot(a, b, length), "off-heap SIMD");
-            assertEquals(expected, nativeEngine.dot(left, right), "native C");
+            assertEquals(expected, nativeEngine.dot(left, right), "native C from arrays");
+            assertEquals(expected, nativeEngine.dot(a, b, length), "native C from off-heap buffers");
         }
     }
 }

@@ -20,6 +20,13 @@ mvn "-Dpanama.native.path=$PWD/target/native/libpanama_math.so" test
 On macOS use `libpanama_math.dylib` in the Maven command. Omitting
 `panama.native.path` skips the tests that require C.
 
+The native bridge also accepts caller-owned off-heap inputs via
+`NativeMathEngine.dot(leftSegment, rightSegment, count)`. This path passes the
+buffers directly to C without copying. Use live, float-aligned native segments
+with at least `count` native-order floats per input. The caller keeps ownership
+and must not modify or close the buffers during the call. The array overload
+still works and copies its input into native buffers.
+
 ## Dot product benchmark (JMH)
 
 The benchmark compares scalar Java, Java SIMD on arrays, and Java SIMD on
