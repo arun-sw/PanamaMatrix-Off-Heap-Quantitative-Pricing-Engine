@@ -1,299 +1,424 @@
 
-package com.panama.service;
+package com.panama.integration;
 
-import com.panama.dto.MultiStockRequest;
-import com.panama.dto.MultiStockResponse;
-import com.panama.dto.PricingRequest;
-import com.panama.dto.StockOptionResult;
-import com.panama.integration.Instrument;
-import com.panama.integration.MarketDataIntegration;
-import org.springframework.stereotype.Service;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
-@Service
-public class MultiStockPricingService {
+@Component
+public class MarketDataIntegration {
 
-    private static final Set<String> EXCHANGES =
-            Set.of("NSE", "BSE", "NASDAQ");
+    private static final Logger log =
+            LoggerFactory.getLogger(MarketDataIntegration.class);
 
-    private final MarketDataIntegration marketData;
-    private final FinancialPricingEngine pricingEngine;
+    private static final String BASE_URL =
+            "https://api.twelvedata.com/price";
 
-    public MultiStockPricingService(
-            MarketDataIntegration marketData,
-            FinancialPricingEngine pricingEngine) {
+    private static final long CACHE_DURATION_SECONDS = 60;
 
-        this.marketData = marketData;
-        this.pricingEngine = pricingEngine;
+    private final HttpClient httpClient;
+    private final ObjectMapper objectMapper;
+
+    private final Map<String, CachedQuote> priceCache =
+            new ConcurrentHashMap<>();
+
+    public MarketDataIntegration(
+            HttpClient httpClient,
+            ObjectMapper objectMapper
+    ) {
+        this.httpClient = httpClient;
+        this.objectMapper = objectMapper;
     }
 
-    public MultiStockResponse price(MultiStockRequest request) {
+    public synchronized Map<String, Quote> fetchPrices(
+            List<Instrument> instruments
+    ) {
 
-        if (request == null || request.stocks() == null
-                || request.stocks().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Add at least one stock.");
+        Map<String, Quote> results = new LinkedHashMap<>();
+
+        if (instruments == null || instruments.isEmpty()) {
+            return results;
         }
 
-        if (request.stocks().size() > 30) {
-            throw new IllegalArgumentException(
-                    "Maximum 30 stocks per request.");
-        }
+        String apiKey = System.getenv("TWELVE_DATA_API_KEY");
 
-        List<Instrument> instruments = new ArrayList<>();
-
-        // Step 1: Validate all requested stocks.
-        for (var stock : request.stocks()) {
-
-            if (stock == null) {
-                throw new IllegalArgumentException(
-                        "Stock entry cannot be empty.");
-            }
-
-            String symbol = requireText(
-                    stock.symbol(), "Symbol"
-            ).toUpperCase(Locale.ROOT);
-
-            String exchange = requireText(
-                    stock.exchange(), "Exchange"
-            ).toUpperCase(Locale.ROOT);
-
-            if (!EXCHANGES.contains(exchange)) {
-                throw new IllegalArgumentException(
-                        "Unsupported exchange: " + exchange);
-            }
-
-            if (!symbol.matches("[A-Z0-9._-]{1,25}")) {
-                throw new IllegalArgumentException(
-                        "Invalid symbol: " + symbol);
-            }
-
-            positive(stock.volatility(), "Volatility");
-            nonNegative(stock.timeToMaturity(), "Maturity");
-
-            if (stock.strikePrice() != null) {
-                positive(stock.strikePrice(), "Strike price");
-            }
-
-            instruments.add(new Instrument(symbol, exchange));
-        }
-
-        // Step 2: Fetch market prices for the complete basket.
-        Map<String, MarketDataIntegration.Quote> quotes =
-                Collections.emptyMap();
-
-        String providerError = null;
-
-        try {
-            quotes = marketData.fetchPrices(instruments);
-
-        } catch (Exception ex) {
-
-            providerError = ex.getMessage();
-
-            if (providerError == null || providerError.isBlank()) {
-                providerError = ex.getClass().getSimpleName();
-            }
-
-            System.err.println(
-                    "Market data retrieval failed: " + providerError
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException(
+                    "TWELVE_DATA_API_KEY environment variable is not configured."
             );
         }
 
-        // Step 3: Calculate CALL and PUT for every available quote.
-        List<StockOptionResult> results = new ArrayList<>();
+        apiKey = apiKey.trim();
 
-        for (int i = 0; i < request.stocks().size(); i++) {
+        Instant now = Instant.now();
 
-            var stock = request.stocks().get(i);
-            Instrument instrument = instruments.get(i);
+        List<Instrument> instrumentsToFetch = new ArrayList<>();
 
-            try {
+        // Step 1: Check cache.
+        for (Instrument instrument : instruments) {
 
-                MarketDataIntegration.Quote quote =
-                        quotes.get(instrument.key());
+            String cacheKey = instrument.key();
 
-                if (quote == null
-                        || !Double.isFinite(quote.price())
-                        || quote.price() <= 0) {
+            CachedQuote cached = priceCache.get(cacheKey);
 
-                    String message;
+            if (cached != null && now.isBefore(cached.expiresAt())) {
 
-                    if (providerError != null) {
-                        message = "Market data provider error: "
-                                + providerError;
-                    } else {
-                        message = "No price returned for "
-                                + instrument.providerSymbol()
-                                + ". Check symbol, exchange and provider coverage.";
-                    }
+                results.put(cacheKey, cached.quote());
 
-                    results.add(unavailable(
-                            stock, instrument, message));
+                log.info("Using cached price for {}", cacheKey);
+
+            } else {
+
+                instrumentsToFetch.add(instrument);
+            }
+        }
+
+        // Step 2: Return if every price is cached.
+        if (instrumentsToFetch.isEmpty()) {
+            log.info("All requested market prices were found in cache.");
+            return results;
+        }
+
+        // Step 3: Prepare provider symbols.
+        String symbols = instrumentsToFetch.stream()
+                .map(Instrument::providerSymbol)
+                .reduce((first, second) -> first + "," + second)
+                .orElse("");
+
+        log.info(
+                "Fetching {} missing instrument prices from Twelve Data: {}",
+                instrumentsToFetch.size(),
+                symbols
+        );
+
+        try {
+
+            String encodedSymbols = URLEncoder.encode(
+                    symbols,
+                    StandardCharsets.UTF_8
+            );
+
+            String encodedApiKey = URLEncoder.encode(
+                    apiKey,
+                    StandardCharsets.UTF_8
+            );
+
+            String requestUrl =
+                    BASE_URL
+                            + "?symbol=" + encodedSymbols
+                            + "&apikey=" + encodedApiKey;
+
+            // Step 4: Build HTTP request.
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(requestUrl))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Accept", "application/json")
+                    .GET()
+                    .build();
+
+            // Step 5: Call Twelve Data.
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+
+            if (response.statusCode() < 200
+                    || response.statusCode() >= 300) {
+
+                throw new IllegalStateException(
+                        "Twelve Data HTTP error: "
+                                + response.statusCode()
+                );
+            }
+
+            // Step 6: Parse JSON response.
+            JsonNode root = objectMapper.readTree(response.body());
+
+            if (root == null || root.isNull()) {
+                throw new IllegalStateException(
+                        "Twelve Data returned an empty response."
+                );
+            }
+
+            // Handle a top-level provider error.
+            if ("error".equalsIgnoreCase(
+                    root.path("status").asText()
+            )) {
+
+                int code = root.path("code").asInt();
+
+                String message = root.path("message")
+                        .asText("Unknown provider error");
+
+                throw new IllegalStateException(
+                        "Twelve Data API error (" + code + "): " + message
+                );
+            }
+
+            // Step 7: Extract individual stock prices.
+            for (Instrument instrument : instrumentsToFetch) {
+
+                JsonNode instrumentNode = findInstrumentNode(
+                        root,
+                        instrument,
+                        instrumentsToFetch.size()
+                );
+
+                if (instrumentNode == null) {
+
+                    log.warn(
+                            "No response returned for {}",
+                            instrument.key()
+                    );
 
                     continue;
                 }
 
-                // Use market price as strike when no strike is supplied.
-                double strike = stock.strikePrice() == null
-                        ? quote.price()
-                        : stock.strikePrice();
+                // Handle individual symbol errors.
+                if ("error".equalsIgnoreCase(
+                        instrumentNode.path("status").asText()
+                )) {
 
-                double rate = effectiveRate(stock, request);
+                    int errorCode =
+                            instrumentNode.path("code").asInt();
 
-                // Prepare Black-Scholes pricing input.
-                PricingRequest pricing = new PricingRequest();
+                    String errorMessage =
+                            instrumentNode.path("message")
+                                    .asText("Unknown provider error");
 
-                pricing.setStockPrice(quote.price());
-                pricing.setStrikePrice(strike);
-                pricing.setInterestRate(rate);
-                pricing.setVolatility(stock.volatility());
-                pricing.setTimeToMaturity(
-                        stock.timeToMaturity());
+                    if (errorCode == 403) {
 
-                // Calculate both option premiums.
-                double call =
-                        pricingEngine.calculateCall(pricing);
+                        log.warn(
+                                "PLAN RESTRICTION for {}: {}",
+                                instrument.key(),
+                                errorMessage
+                        );
 
-                double put =
-                        pricingEngine.calculatePut(pricing);
+                    } else {
 
-                // Store successful result.
-                results.add(new StockOptionResult(
-                        instrument.symbol(),
-                        instrument.exchange(),
-                        currency(instrument.exchange()),
-                        quote.price(),
-                        strike,
-                        stock.volatility(),
-                        stock.timeToMaturity(),
-                        rate,
-                        call,
-                        put,
-                        "LATEST_PRICE",
-                        quote.fetchedAt(),
-                        "Calculated successfully."
-                ));
+                        log.warn(
+                                "Provider error for {} ({}): {}",
+                                instrument.key(),
+                                errorCode,
+                                errorMessage
+                        );
+                    }
 
-            } catch (Exception ex) {
-
-                String message = ex.getMessage();
-
-                if (message == null || message.isBlank()) {
-                    message = ex.getClass().getSimpleName();
+                    continue;
                 }
 
-                results.add(unavailable(
-                        stock,
-                        instrument,
-                        "Calculation failed: " + message
-                ));
+                // Read price.
+                JsonNode priceNode = instrumentNode.get("price");
+
+                if (priceNode == null || priceNode.isNull()) {
+
+                    log.warn(
+                            "Price field missing for {}",
+                            instrument.key()
+                    );
+
+                    continue;
+                }
+
+                double price;
+
+                try {
+
+                    price = Double.parseDouble(priceNode.asText());
+
+                } catch (NumberFormatException exception) {
+
+                    log.warn(
+                            "Invalid price returned for {}",
+                            instrument.key()
+                    );
+
+                    continue;
+                }
+
+                if (!Double.isFinite(price) || price <= 0) {
+
+                    log.warn(
+                            "Invalid or non-positive price for {}",
+                            instrument.key()
+                    );
+
+                    continue;
+                }
+
+                // Step 8: Create quote.
+                Instant fetchedAt = Instant.now();
+
+                Quote quote = new Quote(
+                        instrument.symbol(),
+                        instrument.exchange(),
+                        price,
+                        fetchedAt
+                );
+
+                // Step 9: Cache successful price.
+                priceCache.put(
+                        instrument.key(),
+                        new CachedQuote(
+                                quote,
+                                fetchedAt.plusSeconds(
+                                        CACHE_DURATION_SECONDS
+                                )
+                        )
+                );
+
+                results.put(instrument.key(), quote);
+
+                log.info(
+                        "Market price received: {} = {}",
+                        instrument.key(),
+                        price
+                );
+            }
+
+        } catch (InterruptedException exception) {
+
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException(
+                    "Market data request was interrupted.",
+                    exception
+            );
+
+        } catch (IOException exception) {
+
+            throw new IllegalStateException(
+                    "Unable to read Twelve Data response.",
+                    exception
+            );
+        }
+
+        return results;
+    }
+
+    // Find the JSON node for a requested instrument.
+    private JsonNode findInstrumentNode(
+            JsonNode root,
+            Instrument instrument,
+            int requestedCount
+    ) {
+
+        if (requestedCount == 1 && root.has("price")) {
+            return root;
+        }
+
+        String providerSymbol = instrument.providerSymbol();
+        String instrumentKey = instrument.key();
+        String symbol = instrument.symbol();
+
+        JsonNode node;
+
+        node = findIgnoreCase(root, providerSymbol);
+
+        if (node != null) {
+            return node;
+        }
+
+        node = findIgnoreCase(root, instrumentKey);
+
+        if (node != null) {
+            return node;
+        }
+
+        node = findIgnoreCase(root, symbol);
+
+        if (node != null) {
+            return node;
+        }
+
+        // Fallback: search response keys.
+        if (root.isObject()) {
+
+            var fields = root.fields();
+
+            while (fields.hasNext()) {
+
+                var field = fields.next();
+
+                String fieldName = field.getKey()
+                        .toUpperCase(Locale.ROOT);
+
+                if (fieldName.equals(
+                        symbol.toUpperCase(Locale.ROOT)
+                ) || fieldName.startsWith(
+                        symbol.toUpperCase(Locale.ROOT) + ":"
+                )) {
+
+                    return field.getValue();
+                }
             }
         }
 
-        // Step 4: Determine overall batch status.
-        int successful = (int) results.stream()
-                .filter(r -> !"UNAVAILABLE".equals(
-                        r.marketDataStatus()))
-                .count();
-
-        String status = successful == results.size()
-                ? "SUCCESS"
-                : successful == 0
-                ? "NO_DATA"
-                : "PARTIAL_SUCCESS";
-
-        // Step 5: Return complete response.
-        return new MultiStockResponse(
-                status,
-                "Twelve Data",
-                Instant.now(),
-                results.size(),
-                successful,
-                results
-        );
+        return null;
     }
 
-    private StockOptionResult unavailable(
-            MultiStockRequest.StockOptionRequest stock,
-            Instrument instrument,
-            String message) {
+    // Case-insensitive JSON field lookup.
+    private JsonNode findIgnoreCase(
+            JsonNode root,
+            String fieldName
+    ) {
 
-        return new StockOptionResult(
-                instrument.symbol(),
-                instrument.exchange(),
-                currency(instrument.exchange()),
-                0,
-                stock.strikePrice() == null
-                        ? 0
-                        : stock.strikePrice(),
-                stock.volatility(),
-                stock.timeToMaturity(),
-                stock.interestRate() == null
-                        ? 0
-                        : stock.interestRate(),
-                0,
-                0,
-                "UNAVAILABLE",
-                Instant.now(),
-                message
-        );
-    }
-
-    private double effectiveRate(
-            MultiStockRequest.StockOptionRequest stock,
-            MultiStockRequest request) {
-
-        double rate = stock.interestRate() != null
-                ? stock.interestRate()
-                : request.interestRate() != null
-                ? request.interestRate()
-                : 0.06;
-
-        if (!Double.isFinite(rate)) {
-            throw new IllegalArgumentException(
-                    "Invalid interest rate.");
+        if (root == null || !root.isObject()) {
+            return null;
         }
 
-        return rate;
-    }
+        var fields = root.fields();
 
-    private String currency(String exchange) {
-        return "NASDAQ".equals(exchange) ? "USD" : "INR";
-    }
+        while (fields.hasNext()) {
 
-    private String requireText(String value, String field) {
+            var field = fields.next();
 
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                    field + " is required.");
+            if (field.getKey().equalsIgnoreCase(fieldName)) {
+                return field.getValue();
+            }
         }
 
-        return value.trim();
+        return null;
     }
 
-    private void positive(Double value, String field) {
+    // Clear cached prices.
+    public void clearCache() {
 
-        if (value == null || !Double.isFinite(value)
-                || value <= 0) {
-            throw new IllegalArgumentException(
-                    field + " must be positive.");
-        }
+        priceCache.clear();
+
+        log.info("Market price cache cleared.");
     }
 
-    private void nonNegative(Double value, String field) {
+    private record CachedQuote(
+            Quote quote,
+            Instant expiresAt
+    ) {
+    }
 
-        if (value == null || !Double.isFinite(value)
-                || value < 0) {
-            throw new IllegalArgumentException(
-                    field + " must be zero or greater.");
-        }
+    public record Quote(
+            String symbol,
+            String exchange,
+            double price,
+            Instant fetchedAt
+    ) {
     }
 }
+
