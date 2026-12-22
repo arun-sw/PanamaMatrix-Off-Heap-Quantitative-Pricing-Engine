@@ -51,3 +51,40 @@ java --add-modules=jdk.incubator.vector -jar target/PanamaMatrix-1.0.0.jar DotBe
 
 Use the default warmup and measurement settings for comparisons. Report the
 JDK, CPU, input size and units with any results; timings vary by machine.
+
+## Native C transfer benchmark (JMH)
+
+`NativeTransferBenchmark` compares two Java FFM calls to the **same C dot
+product kernel** with identical deterministic input data. It isolates whether
+reusing already-allocated native buffers avoids the per-call transfer cost:
+
+- `copyArrays`: each invocation allocates native memory and copies both Java
+  arrays before calling C.
+- `reuseOffHeap`: allocates and populates the buffers once during trial setup,
+  then passes their addresses directly to C on each invocation.
+
+Both routes are checked for identical results during trial setup. The benchmark
+runs at 1,024 and 1,000,003 floats per input, reports average microseconds per
+operation, and releases the native buffers and library after each trial.
+
+Build and run with Java 25, Maven and a C compiler on Linux:
+
+```sh
+mvn clean package
+./scripts/build-native.sh
+java --add-modules=jdk.incubator.vector -jar target/PanamaMatrix-1.0.0.jar NativeTransferBenchmark -p libraryPath=target/native/libpanama_math.so -foe true
+```
+
+On Windows PowerShell:
+
+```powershell
+mvn clean package
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-native.ps1
+java --add-modules=jdk.incubator.vector -jar target/PanamaMatrix-1.0.0.jar NativeTransferBenchmark -p libraryPath=target/native/panama_math.dll -foe true
+```
+
+On macOS use `target/native/libpanama_math.dylib`. For a smoke check, append
+`-wi 1 -i 1 -w 100ms -r 100ms -f 1` to the benchmark command.
+Use the default longer measurements for comparing performance. This comparison
+does not include the cost of initially filling the reused buffers and does not
+establish a universal speedup or measure option-pricing throughput.
