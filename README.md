@@ -88,3 +88,40 @@ On macOS use `target/native/libpanama_math.dylib`. For a smoke check, append
 Use the default longer measurements for comparing performance. This comparison
 does not include the cost of initially filling the reused buffers and does not
 establish a universal speedup or measure option-pricing throughput.
+
+## Integration and verification
+
+The scalar, SIMD and C implementations expose math kernels rather than a
+standalone option pricing service. A teammate can integrate them by calling
+`ScalarMathEngine.dot(float[], float[])`, `VectorMathEngine.dot(float[], float[])`,
+or `OffHeapVectorEngine.dot(MemorySegment, MemorySegment, long)`. For native C,
+construct one `NativeMathEngine` with the compiled library path, use
+`dot(MemorySegment, MemorySegment, int)` for existing native buffers, and close
+the engine when finished. Native access must be enabled for the JVM. Use
+try-with-resources for the engine and any arenas your code owns.
+
+For a clean build with native integration tests enabled, run from the repo root
+with Java 25, Maven and a C compiler installed. Set JAVA_HOME to the JDK 25
+directory and make its bin directory available on PATH.
+
+Linux/macOS:
+
+```sh
+./scripts/verify-all.sh
+./scripts/verify-all.sh --smoke
+```
+
+Windows PowerShell (GCC/MSYS2 on PATH):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-all.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-all.ps1 -Smoke
+```
+
+Both scripts clean first, compile the platform library, and then verify the
+Maven project using the native library path. The optional smoke flag also
+runs both JMH benchmark suites with short iterations. Confirm that the test
+summary reports zero failures, errors, and skipped tests. Fractional input
+tests compare all five call paths against a double-precision reference with
+a fixture-specific tolerance; they are not a guarantee of pricing accuracy.
+The benchmark smoke commands check execution only, not meaningful performance.
