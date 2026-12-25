@@ -1,5 +1,5 @@
 # PanamaMatrix-Off-Heap-Quantitative-Pricing-Engine
-PanamaMatrix is a Java-based quantitative pricing engine that uses Project Panama for off-heap memory management and Java Vector API for high-performance SIMD calculations. It implements Black-Scholes and Monte Carlo simulations for financial option pricing, focusing on memory optimization and computational performance.
+PanamaMatrix is a Java-based quantitative pricing engine that uses Project Panama for off-heap memory management and Java Vector API for high-performance SIMD calculations. The wider project targets Black-Scholes and Monte Carlo option pricing. The `Arun` branch supplies reusable numerical kernels for memory-efficient computation; it is not a complete pricing service.
 
 ## Dot product verification (Arun branch)
 
@@ -125,3 +125,61 @@ summary reports zero failures, errors, and skipped tests. Fractional input
 tests compare all five call paths against a double-precision reference with
 a fixture-specific tolerance; they are not a guarantee of pricing accuracy.
 The benchmark smoke commands check execution only, not meaningful performance.
+
+## Choosing the math implementation
+
+| Input and use case | Implementation |
+| --- | --- |
+| Small Java arrays or a reference calculation | `ScalarMathEngine.dot(left, right)` |
+| Java arrays with SIMD processing | `VectorMathEngine.dot(left, right)` |
+| Buffers already allocated outside the Java heap | `OffHeapVectorEngine.dot(leftSegment, rightSegment, count)` |
+| Calling the C kernel with those same native buffers | `NativeMathEngine.dot(leftSegment, rightSegment, count)` |
+
+Use the array overload of the native engine when convenience matters more than
+buffer reuse. For repeated native calls, keep one engine open and allocate the
+input segments once. The engine serializes calls on each instance; separate
+benchmark results are needed before making claims about concurrent throughput.
+
+### Example: sharing one pair of buffers between Java and C
+
+Inside an application using Java 25:
+
+```java
+import java.lang.foreign.Arena;
+import java.nio.file.Path;
+import com.panamamatrix.nativebridge.NativeMathEngine;
+import com.panamamatrix.vector.OffHeapVectorEngine;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+
+// On Linux, use target/native/libpanama_math.so.
+// On macOS, use target/native/libpanama_math.dylib.
+try (var arena = Arena.ofConfined();
+     var engine = new NativeMathEngine(Path.of("target/native/panama_math.dll"))) {
+    var left = arena.allocateFrom(JAVA_FLOAT, new float[]{1f, 2f, 3f});
+    var right = arena.allocateFrom(JAVA_FLOAT, new float[]{4f, 5f, 6f});
+
+    float javaResult = OffHeapVectorEngine.dot(left, right, 3);
+    float cResult = engine.dot(left, right, 3);
+
+    System.out.printf("Java SIMD: %.1f, native C: %.1f%n", javaResult, cResult);
+    // Expected: Java SIMD: 32.0, native C: 32.0
+}
+```
+
+Launch the application with both JVM options:
+`--add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED`.
+Only access confined segments from the thread that allocated them, and keep
+the arena open until every calculation using its buffers has returned. This
+three-element example shows correct use of the API, not SIMD throughput.
+
+### Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Maven reports an unsupported release or class version | Check `java -version` and `mvn -version`; both must use JDK 25. |
+| PowerShell cannot find GCC | Add the MSYS2 toolchain's bin directory to PATH or pass `-Compiler` to the native build script. |
+| Native library not found | Run the platform build script and pass the actual generated library path. Rebuild after `mvn clean`. |
+| Native tests are skipped | Run the full verification script so Maven receives `panama.native.path`. |
+| Missing native symbol | Rebuild the library from this branch; do not reuse an unrelated or older DLL. |
+| Invalid or undersized segment | Check that the count is in floats, not bytes, and that each live native segment contains at least count × 4 bytes. |
+| Small differences between calculations | Compare with a suitable tolerance; scalar, SIMD and C may accumulate float products in different orders. |
