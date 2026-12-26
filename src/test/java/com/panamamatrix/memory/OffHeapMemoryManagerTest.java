@@ -13,11 +13,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class OffHeapMemoryManagerTest {
@@ -701,6 +706,296 @@ class OffHeapMemoryManagerTest {
             // Rejected requests must not alter allocation accounting.
             assertEquals(0L, manager.getTotalAllocatedBytes());
             assertEquals(0, manager.getAllocationCount());
+        }
+    }
+
+    @Test
+    void shouldReadDisjointSharedRegionsConcurrently() throws Exception {
+        int workers = 4;
+        int valuesPerWorker = 250;
+        long totalValues = (long) workers * valuesPerWorker;
+
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.shared();
+                ExecutorService executor = Executors.newFixedThreadPool(workers)) {
+            MemorySegment prices = manager.allocateDoubles(
+                    totalValues, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            for (long i = 0; i < totalValues; i++) {
+                manager.writeDoubleAtIndex(prices, i, i * 1.25);
+            }
+
+            CountDownLatch startGate = new CountDownLatch(1);
+            List<Future<Boolean>> futures = new ArrayList<>(workers);
+            for (int w = 0; w < workers; w++) {
+                final int worker = w;
+                futures.add(executor.submit(() -> {
+                    startGate.await();
+                    long startIndex = (long) worker * valuesPerWorker;
+                    MemorySegment region = manager.slice(
+                            prices,
+                            startIndex * Double.BYTES,
+                            valuesPerWorker * (long) Double.BYTES);
+                    if (region.byteSize() != valuesPerWorker * (long) Double.BYTES) {
+                        return false;
+                    }
+                    for (int i = 0; i < valuesPerWorker; i++) {
+                        double expected = (startIndex + i) * 1.25;
+                        if (Double.compare(expected, manager.readDoubleAtIndex(region, i)) != 0) {
+                            return false;
+                        }
+                    }
+                    return true;
+                }));
+            }
+
+            startGate.countDown();
+            for (Future<Boolean> future : futures) {
+                assertTrue(future.get(5, TimeUnit.SECONDS), "Concurrent read mismatch detected");
+            }
+
+            // Main thread confirms the original segment still holds every expected value.
+            for (long i = 0; i < totalValues; i++) {
+                assertEquals(i * 1.25, manager.readDoubleAtIndex(prices, i));
+            }
+        }
+    }
+
+    @Test
+    void shouldWriteDisjointSharedSlicesConcurrentlyWithoutOverlap() throws Exception {
+        int workers = 4;
+        int valuesPerWorker = 200;
+
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.shared();
+                ExecutorService executor = Executors.newFixedThreadPool(workers)) {
+            MemorySegment values = manager.allocateLongs(
+                    (long) workers * valuesPerWorker, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            CountDownLatch startGate = new CountDownLatch(1);
+            List<Future<Long>> futures = new ArrayList<>(workers);
+
+            for (int w = 0; w < workers; w++) {
+                final int worker = w;
+                futures.add(executor.submit(() -> {
+                    startGate.await();
+                    long startIndex = (long) worker * valuesPerWorker;
+                    MemorySegment region = manager.slice(
+                            values,
+                            startIndex * Long.BYTES,
+                            valuesPerWorker * (long) Long.BYTES);
+                    assertThrows(IndexOutOfBoundsException.class,
+                            () -> manager.writeLongAtIndex(region, -1L, -1L));
+                    assertThrows(IndexOutOfBoundsException.class,
+                            () -> manager.writeLongAtIndex(region, valuesPerWorker, -1L));
+                    for (int i = 0; i < valuesPerWorker; i++) {
+                        manager.writeLongAtIndex(region, i, (long) worker * 1_000L + i);
+                    }
+                    return region.byteSize();
+                }));
+            }
+
+            startGate.countDown();
+            for (Future<Long> future : futures) {
+                assertEquals(valuesPerWorker * (long) Long.BYTES, future.get(5, TimeUnit.SECONDS));
+            }
+
+            // Each slot must hold its own worker's value: overlap would corrupt neighbors.
+            for (int w = 0; w < workers; w++) {
+                for (int i = 0; i < valuesPerWorker; i++) {
+                    long index = (long) w * valuesPerWorker + i;
+                    assertEquals((long) w * 1_000L + i, manager.readLongAtIndex(values, index));
+                }
+            }
+        }
+    }
+
+    @Test
+    void shouldServeConcurrentReadsWhileOtherWorkersWriteDisjointSlices() throws Exception {
+        int readerCount = 2;
+        int writerCount = 2;
+        int valuesPerRegion = 200;
+        int totalValues = (readerCount + writerCount) * valuesPerRegion;
+
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.shared();
+                ExecutorService executor = Executors.newFixedThreadPool(readerCount + writerCount)) {
+            MemorySegment data = manager.allocateDoubles(
+                    totalValues, OffHeapMemoryManager.CACHE_LINE_ALIGNMENT);
+            for (int i = 0; i < readerCount * valuesPerRegion; i++) {
+                manager.writeDoubleAtIndex(data, i, 500.0 + i);
+            }
+
+            CountDownLatch startGate = new CountDownLatch(1);
+            List<Future<Integer>> readerFutures = new ArrayList<>(readerCount);
+            List<Future<Integer>> writerFutures = new ArrayList<>(writerCount);
+
+            for (int r = 0; r < readerCount; r++) {
+                final int reader = r;
+                readerFutures.add(executor.submit(() -> {
+                    startGate.await();
+                    long startIndex = (long) reader * valuesPerRegion;
+                    MemorySegment region = manager.slice(
+                            data,
+                            startIndex * Double.BYTES,
+                            valuesPerRegion * (long) Double.BYTES);
+                    int reads = 0;
+                    for (int pass = 0; pass < 20; pass++) {
+                        for (int i = 0; i < valuesPerRegion; i++) {
+                            double expected = 500.0 + startIndex + i;
+                            if (Double.compare(expected, manager.readDoubleAtIndex(region, i)) != 0) {
+                                return -1;
+                            }
+                            reads++;
+                        }
+                    }
+                    return reads;
+                }));
+            }
+
+            for (int w = 0; w < writerCount; w++) {
+                final int writer = w;
+                writerFutures.add(executor.submit(() -> {
+                    startGate.await();
+                    long startIndex = (long) (readerCount + writer) * valuesPerRegion;
+                    MemorySegment region = manager.slice(
+                            data,
+                            startIndex * Double.BYTES,
+                            valuesPerRegion * (long) Double.BYTES);
+                    int writes = 0;
+                    for (int i = 0; i < valuesPerRegion; i++) {
+                        double value = 900.0 + startIndex + i;
+                        manager.writeDoubleAtIndex(region, i, value);
+                        if (Double.compare(value, manager.readDoubleAtIndex(region, i)) != 0) {
+                            return -1;
+                        }
+                        writes++;
+                    }
+                    return writes;
+                }));
+            }
+
+            startGate.countDown();
+            for (Future<Integer> future : readerFutures) {
+                assertEquals(20 * valuesPerRegion, future.get(5, TimeUnit.SECONDS));
+            }
+            for (Future<Integer> future : writerFutures) {
+                assertEquals(valuesPerRegion, future.get(5, TimeUnit.SECONDS));
+            }
+
+            for (int i = 0; i < totalValues; i++) {
+                double expected = i < readerCount * valuesPerRegion ? 500.0 + i : 900.0 + i;
+                assertEquals(expected, manager.readDoubleAtIndex(data, i));
+            }
+        }
+    }
+
+    @Test
+    void shouldPropagateWorkerFailureWhileOtherWorkersComplete() throws Exception {
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.shared(3L * Double.BYTES);
+                ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            MemorySegment segment = manager.getPrimarySegment();
+            CountDownLatch startGate = new CountDownLatch(1);
+
+            Future<?> outOfBoundsWrite = executor.submit(() -> {
+                startGate.await();
+                manager.writeDoubleAtIndex(segment, 3L, 1.0);
+                return null;
+            });
+            Future<Double> validWrite = executor.submit(() -> {
+                startGate.await();
+                manager.writeDoubleAtIndex(segment, 1L, 7.5);
+                return manager.readDoubleAtIndex(segment, 1L);
+            });
+
+            startGate.countDown();
+            ExecutionException failure = assertThrows(
+                    ExecutionException.class, () -> outOfBoundsWrite.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(IndexOutOfBoundsException.class, failure.getCause());
+            assertEquals(7.5, validWrite.get(5, TimeUnit.SECONDS));
+
+            // The failed worker must not corrupt memory, accounting, or manager state.
+            assertEquals(0.0, manager.readDoubleAtIndex(segment, 0L));
+            assertEquals(7.5, manager.readDoubleAtIndex(segment, 1L));
+            assertEquals(0.0, manager.readDoubleAtIndex(segment, 2L));
+            assertFalse(manager.isClosed());
+            assertEquals(3L * Double.BYTES, manager.getTotalAllocatedBytes());
+            assertEquals(1, manager.getAllocationCount());
+        }
+    }
+
+    @Test
+    void shouldReleaseSharedArenaAndRejectWorkerAccessAfterClose() throws Exception {
+        OffHeapMemoryManager manager = OffHeapMemoryManager.shared(16L);
+        MemorySegment segment = manager.getPrimarySegment();
+        manager.writeDouble(0L, 99.5);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Double> crossThreadRead = executor.submit(() -> manager.readDouble(segment, 0L));
+            assertEquals(99.5, crossThreadRead.get(5, TimeUnit.SECONDS));
+
+            // Shared arenas may be closed from any thread, unlike confined arenas.
+            Future<?> crossThreadClose = executor.submit(manager::close);
+            crossThreadClose.get(5, TimeUnit.SECONDS);
+
+            assertTrue(manager.isClosed());
+            assertFalse(segment.scope().isAlive());
+            assertDoesNotThrow(manager::close);
+
+            Future<Double> readAfterClose = executor.submit(() -> manager.readDouble(segment, 0L));
+            ExecutionException readFailure = assertThrows(
+                    ExecutionException.class, () -> readAfterClose.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(IllegalStateException.class, readFailure.getCause());
+
+            Future<MemorySegment> allocateAfterClose = executor.submit(() -> manager.allocateDoubles(2L));
+            ExecutionException allocateFailure = assertThrows(
+                    ExecutionException.class, () -> allocateAfterClose.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(IllegalStateException.class, allocateFailure.getCause());
+        } finally {
+            executor.shutdown();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+            assertTrue(executor.isTerminated());
+            assertTrue(manager.isClosed());
+            assertFalse(segment.scope().isAlive());
+        }
+    }
+
+    @Test
+    void shouldAllocateConcurrentlyFromSharedArenaWithExactAccounting() throws Exception {
+        int workers = 4;
+        int allocationsPerWorker = 25;
+        int expectedAllocations = workers * allocationsPerWorker;
+
+        try (OffHeapMemoryManager manager = OffHeapMemoryManager.shared();
+                ExecutorService executor = Executors.newFixedThreadPool(workers)) {
+            CountDownLatch startGate = new CountDownLatch(1);
+            List<Future<List<MemorySegment>>> futures = new ArrayList<>(workers);
+
+            for (int w = 0; w < workers; w++) {
+                final int worker = w;
+                futures.add(executor.submit(() -> {
+                    startGate.await();
+                    List<MemorySegment> local = new ArrayList<>(allocationsPerWorker);
+                    for (int i = 0; i < allocationsPerWorker; i++) {
+                        MemorySegment segment = manager.allocate(16L, 16L);
+                        long value = (long) worker * 100L + i;
+                        manager.writeLong(segment, 8L, value);
+                        assertEquals(value, manager.readLong(segment, 8L));
+                        local.add(segment);
+                    }
+                    return local;
+                }));
+            }
+
+            startGate.countDown();
+            Set<Long> addresses = new HashSet<>(expectedAllocations);
+            for (Future<List<MemorySegment>> future : futures) {
+                for (MemorySegment segment : future.get(5, TimeUnit.SECONDS)) {
+                    assertEquals(16L, segment.byteSize());
+                    assertEquals(0L, segment.address() % 16L);
+                    assertTrue(segment.scope().isAlive());
+                    addresses.add(segment.address());
+                }
+            }
+
+            assertEquals(expectedAllocations, addresses.size());
+            assertEquals(expectedAllocations * 16L, manager.getTotalAllocatedBytes());
+            assertEquals(expectedAllocations, manager.getAllocationCount());
         }
     }
 }
