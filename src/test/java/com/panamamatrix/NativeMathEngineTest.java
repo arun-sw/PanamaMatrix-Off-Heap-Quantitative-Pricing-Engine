@@ -6,6 +6,9 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.Random;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -90,6 +93,34 @@ class NativeMathEngineTest {
             assertThrows(IllegalStateException.class, () -> engine.dot(closed, input, 1));
             engine.close();
             assertThrows(IllegalStateException.class, () -> engine.dot(input, input, 1));
+        }
+    }
+
+    @Test
+    void sharedEngineAcceptsSharedBuffersFromDifferentThreads() throws Exception {
+        try (var arena = Arena.ofShared(); var engine = new NativeMathEngine(nativeLibrary());
+             var workers = Executors.newFixedThreadPool(2)) {
+            var left = arena.allocateFrom(JAVA_FLOAT, 2f, -4f, 7f).asReadOnly();
+            var right = arena.allocateFrom(JAVA_FLOAT, 3f, -1f, 5f).asReadOnly();
+            var dot = workers.submit(() -> engine.dot(left, right, 3));
+            var scale = workers.submit(() -> engine.scale(new float[]{2f, -4f, 7f}, -2f));
+            assertEquals(45f, dot.get(5, TimeUnit.SECONDS));
+            assertArrayEquals(new float[]{-4f, 8f, -14f}, scale.get(5, TimeUnit.SECONDS));
+            assertArrayEquals(new float[]{2f, -4f, 7f}, left.toArray(JAVA_FLOAT));
+        }
+    }
+
+    @Test
+    void confinedBuffersCannotBePassedToCFromAnotherThread() throws Exception {
+        try (var arena = Arena.ofConfined(); var engine = new NativeMathEngine(nativeLibrary());
+             var worker = Executors.newSingleThreadExecutor()) {
+            var values = arena.allocateFrom(JAVA_FLOAT, 2f, -4f);
+            var rejected = worker.submit(() -> engine.dot(values, values, 2));
+            var failure = assertThrows(ExecutionException.class,
+                    () -> rejected.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(IllegalArgumentException.class, failure.getCause());
+            // The owning thread can still use the same engine and memory.
+            assertEquals(20f, engine.dot(values, values, 2));
         }
     }
 
