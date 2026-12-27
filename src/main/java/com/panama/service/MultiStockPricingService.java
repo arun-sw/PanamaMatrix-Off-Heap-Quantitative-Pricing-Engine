@@ -5,11 +5,17 @@ import com.panama.dto.MultiStockRequest;
 import com.panama.dto.MultiStockResponse;
 import com.panama.dto.PricingRequest;
 import com.panama.dto.StockOptionResult;
+import com.panama.integration.Instrument;
 import com.panama.integration.MarketDataIntegration;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class MultiStockPricingService {
@@ -23,6 +29,7 @@ public class MultiStockPricingService {
     public MultiStockPricingService(
             MarketDataIntegration marketData,
             FinancialPricingEngine pricingEngine) {
+
         this.marketData = marketData;
         this.pricingEngine = pricingEngine;
     }
@@ -40,9 +47,9 @@ public class MultiStockPricingService {
                     "Maximum 30 stocks per request.");
         }
 
-        List<MarketDataIntegration.Instrument> instruments =
-                new ArrayList<>();
+        List<Instrument> instruments = new ArrayList<>();
 
+        // Step 1: Validate all requested stocks.
         for (var stock : request.stocks()) {
 
             if (stock == null) {
@@ -51,10 +58,12 @@ public class MultiStockPricingService {
             }
 
             String symbol = requireText(
-                    stock.symbol(), "Symbol").toUpperCase(Locale.ROOT);
+                    stock.symbol(), "Symbol"
+            ).toUpperCase(Locale.ROOT);
 
             String exchange = requireText(
-                    stock.exchange(), "Exchange").toUpperCase(Locale.ROOT);
+                    stock.exchange(), "Exchange"
+            ).toUpperCase(Locale.ROOT);
 
             if (!EXCHANGES.contains(exchange)) {
                 throw new IllegalArgumentException(
@@ -73,57 +82,90 @@ public class MultiStockPricingService {
                 positive(stock.strikePrice(), "Strike price");
             }
 
-            instruments.add(
-                    new MarketDataIntegration.Instrument(
-                            symbol, exchange));
+            instruments.add(new Instrument(symbol, exchange));
         }
 
-        // Fetch prices once for the entire basket.
-        Map<String, MarketDataIntegration.Quote> quotes;
+        // Step 2: Fetch market prices for the complete basket.
+        Map<String, MarketDataIntegration.Quote> quotes =
+                Collections.emptyMap();
+
+        String providerError = null;
 
         try {
             quotes = marketData.fetchPrices(instruments);
+
         } catch (Exception ex) {
-            // Preserve the batch response if provider retrieval fails.
-            quotes = Collections.emptyMap();
+
+            providerError = ex.getMessage();
+
+            if (providerError == null || providerError.isBlank()) {
+                providerError = ex.getClass().getSimpleName();
+            }
+
+            System.err.println(
+                    "Market data retrieval failed: " + providerError
+            );
         }
 
+        // Step 3: Calculate CALL and PUT for every available quote.
         List<StockOptionResult> results = new ArrayList<>();
 
         for (int i = 0; i < request.stocks().size(); i++) {
 
             var stock = request.stocks().get(i);
-            var instrument = instruments.get(i);
+            Instrument instrument = instruments.get(i);
 
             try {
-                var quote = quotes.get(instrument.key());
 
-                if (quote == null ||
-                        !Double.isFinite(quote.price()) ||
-                        quote.price() <= 0) {
+                MarketDataIntegration.Quote quote =
+                        quotes.get(instrument.key());
 
-                    results.add(unavailable(stock, instrument,
-                            "Market price unavailable."));
+                if (quote == null
+                        || !Double.isFinite(quote.price())
+                        || quote.price() <= 0) {
+
+                    String message;
+
+                    if (providerError != null) {
+                        message = "Market data provider error: "
+                                + providerError;
+                    } else {
+                        message = "No price returned for "
+                                + instrument.providerSymbol()
+                                + ". Check symbol, exchange and provider coverage.";
+                    }
+
+                    results.add(unavailable(
+                            stock, instrument, message));
+
                     continue;
                 }
 
+                // Use market price as strike when no strike is supplied.
                 double strike = stock.strikePrice() == null
                         ? quote.price()
                         : stock.strikePrice();
 
                 double rate = effectiveRate(stock, request);
 
+                // Prepare Black-Scholes pricing input.
                 PricingRequest pricing = new PricingRequest();
 
                 pricing.setStockPrice(quote.price());
                 pricing.setStrikePrice(strike);
                 pricing.setInterestRate(rate);
                 pricing.setVolatility(stock.volatility());
-                pricing.setTimeToMaturity(stock.timeToMaturity());
+                pricing.setTimeToMaturity(
+                        stock.timeToMaturity());
 
-                double call = pricingEngine.calculateCall(pricing);
-                double put = pricingEngine.calculatePut(pricing);
+                // Calculate both option premiums.
+                double call =
+                        pricingEngine.calculateCall(pricing);
 
+                double put =
+                        pricingEngine.calculatePut(pricing);
+
+                // Store successful result.
                 results.add(new StockOptionResult(
                         instrument.symbol(),
                         instrument.exchange(),
@@ -142,12 +184,21 @@ public class MultiStockPricingService {
 
             } catch (Exception ex) {
 
+                String message = ex.getMessage();
+
+                if (message == null || message.isBlank()) {
+                    message = ex.getClass().getSimpleName();
+                }
+
                 results.add(unavailable(
-                        stock, instrument,
-                        "Calculation failed: " + ex.getMessage()));
+                        stock,
+                        instrument,
+                        "Calculation failed: " + message
+                ));
             }
         }
 
+        // Step 4: Determine overall batch status.
         int successful = (int) results.stream()
                 .filter(r -> !"UNAVAILABLE".equals(
                         r.marketDataStatus()))
@@ -159,6 +210,7 @@ public class MultiStockPricingService {
                 ? "NO_DATA"
                 : "PARTIAL_SUCCESS";
 
+        // Step 5: Return complete response.
         return new MultiStockResponse(
                 status,
                 "Twelve Data",
@@ -171,7 +223,7 @@ public class MultiStockPricingService {
 
     private StockOptionResult unavailable(
             MultiStockRequest.StockOptionRequest stock,
-            MarketDataIntegration.Instrument instrument,
+            Instrument instrument,
             String message) {
 
         return new StockOptionResult(
@@ -179,10 +231,14 @@ public class MultiStockPricingService {
                 instrument.exchange(),
                 currency(instrument.exchange()),
                 0,
-                stock.strikePrice() == null ? 0 : stock.strikePrice(),
+                stock.strikePrice() == null
+                        ? 0
+                        : stock.strikePrice(),
                 stock.volatility(),
                 stock.timeToMaturity(),
-                stock.interestRate() == null ? 0 : stock.interestRate(),
+                stock.interestRate() == null
+                        ? 0
+                        : stock.interestRate(),
                 0,
                 0,
                 "UNAVAILABLE",
@@ -214,14 +270,17 @@ public class MultiStockPricingService {
     }
 
     private String requireText(String value, String field) {
+
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(
                     field + " is required.");
         }
+
         return value.trim();
     }
 
     private void positive(Double value, String field) {
+
         if (value == null || !Double.isFinite(value)
                 || value <= 0) {
             throw new IllegalArgumentException(
@@ -230,6 +289,7 @@ public class MultiStockPricingService {
     }
 
     private void nonNegative(Double value, String field) {
+
         if (value == null || !Double.isFinite(value)
                 || value < 0) {
             throw new IllegalArgumentException(
@@ -237,4 +297,3 @@ public class MultiStockPricingService {
         }
     }
 }
-
