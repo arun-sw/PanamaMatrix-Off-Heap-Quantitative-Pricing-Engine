@@ -172,6 +172,66 @@ Only access confined segments from the thread that allocated them, and keep
 the arena open until every calculation using its buffers has returned. This
 three-element example shows correct use of the API, not SIMD throughput.
 
+
+### Numerical kernel handoff checklist
+
+Use the following matrix when wiring a pricing or market-data module into the
+math layer. The off-heap operations write only the requested output prefix;
+the array operations return a new array.
+
+| Operation | Scalar arrays | SIMD arrays | Off-heap SIMD | Native C bridge |
+| --- | --- | --- | --- | --- |
+| Elementwise addition | Yes | Yes | Yes | No (scalar double addition only) |
+| Elementwise subtraction | Yes | Yes | No | No |
+| Elementwise multiplication | Yes | Yes | Yes | No |
+| Elementwise division | Yes | Yes | No | No |
+| Scaling by a float | Yes | Yes | Yes | Yes (array overload) |
+| Dot product | Yes | Yes | Yes | Yes (array or native segment overload) |
+
+Before connecting an upper-layer service:
+
+1. Validate that paired arrays have equal lengths. For native segments, count
+   **float elements**, not bytes; pass at least `count * Float.BYTES` bytes
+   of live native-order storage, with a float-aligned starting address.
+2. Allocate shared inputs in `Arena.ofShared()` when worker threads must
+   read them. Confined segments belong to the allocating thread. Keep all
+   inputs alive and unchanged until calculations return. Use a separate
+   writable, non-overlapping output segment for elementwise operations.
+3. Reuse one `NativeMathEngine` while a batch is running and close it after
+   all workers have completed. Closing it does not close caller-owned
+   segments. The native dot count is an `int`; partition larger datasets
+   into bounded batches rather than narrowing a large `long` count.
+4. Check results against a trusted baseline before benchmarking. The
+   kernels use single-precision floats, and reduction order varies. For
+   sensitive financial calculations choose a reference precision and an
+   error tolerance justified by the pricing model; avoid assuming bitwise
+   equality or using SIMD timings as an accuracy guarantee.
+
+#### Small integration fixture
+
+Use `left = [2, -4, 7]` and `right = [3, -1, 5]` as an initial
+smoke-test fixture. Expected results (exact for these simple inputs):
+
+| Calculation | Expected output |
+| --- | --- |
+| Dot product | 45 |
+| Addition | [5, -5, 12] |
+| Multiplication | [6, 4, 35] |
+| Scale left by -2 | [-4, 8, -14] |
+
+Repeat with a zero-length input, eight floats (one 256-bit off-heap SIMD
+block), nine floats (block plus scalar tail), and a large deterministic
+fixture. Check input preservation and output guard values beyond the
+requested count. The existing native integration tests also exercise a
+shared engine from different threads and reject confined input accessed by
+the wrong thread.
+
+Run the relevant platform verification script above before a teammate
+integrates the module. Record the commit SHA, OS, JDK, native compiler,
+test totals (including skips), and—only if measured—benchmark configuration
+and results. The math kernels alone do not implement option pricing,
+market-data ingestion, or the Spring Boot API.
+
 ### Troubleshooting
 
 | Symptom | Check |
