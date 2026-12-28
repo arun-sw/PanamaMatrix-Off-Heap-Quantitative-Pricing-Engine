@@ -11,16 +11,22 @@ import java.time.Duration;
 @Configuration
 public class AppConfig {
 
+    /**
+     * HTTP client used for external market-data API requests.
+     */
     @Bean
     public HttpClient marketHttpClient() {
+
         return HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
     }
 
+
     @Bean
     public ObjectMapper objectMapper() {
+
         return new ObjectMapper();
     }
 }
