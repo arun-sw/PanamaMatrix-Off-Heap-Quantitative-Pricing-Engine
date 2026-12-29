@@ -2,117 +2,77 @@
 package com.panama.service;
 
 import com.panama.dto.PricingRequest;
+
 import org.springframework.stereotype.Service;
 
 @Service
 public class FinancialPricingEngineImpl implements FinancialPricingEngine {
 
-    private static final double SQRT_TWO = Math.sqrt(2.0);
+    private final BlackScholesService blackScholesService;
 
+    public FinancialPricingEngineImpl(
+            BlackScholesService blackScholesService) {
+
+        this.blackScholesService = blackScholesService;
+    }
+
+    /**
+     * Calculate European CALL option price.
+     */
     @Override
     public double calculateCall(PricingRequest request) {
-        validate(request);
 
-        double s = request.getStockPrice();
-        double k = request.getStrikePrice();
-        double r = request.getInterestRate();
-        double sigma = request.getVolatility();
-        double t = request.getTimeToMaturity();
+        validateRequest(request);
 
-        if (t == 0) {
-            return Math.max(s - k, 0.0);
-        }
-
-        if (sigma == 0) {
-            return Math.max(s - k * Math.exp(-r * t), 0.0);
-        }
-
-        double d1 = (Math.log(s / k)
-                + (r + 0.5 * sigma * sigma) * t)
-                / (sigma * Math.sqrt(t));
-
-        double d2 = d1 - sigma * Math.sqrt(t);
-
-        return s * normalCdf(d1)
-                - k * Math.exp(-r * t) * normalCdf(d2);
+        return blackScholesService.calculateCall(request);
     }
 
+    /**
+     * Calculate European PUT option price.
+     */
     @Override
     public double calculatePut(PricingRequest request) {
-        validate(request);
 
-        double s = request.getStockPrice();
-        double k = request.getStrikePrice();
-        double r = request.getInterestRate();
-        double sigma = request.getVolatility();
-        double t = request.getTimeToMaturity();
+        validateRequest(request);
 
-        if (t == 0) {
-            return Math.max(k - s, 0.0);
-        }
-
-        if (sigma == 0) {
-            return Math.max(k * Math.exp(-r * t) - s, 0.0);
-        }
-
-        double d1 = (Math.log(s / k)
-                + (r + 0.5 * sigma * sigma) * t)
-                / (sigma * Math.sqrt(t));
-
-        double d2 = d1 - sigma * Math.sqrt(t);
-
-        return k * Math.exp(-r * t) * normalCdf(-d2)
-                - s * normalCdf(-d1);
+        return blackScholesService.calculatePut(request);
     }
 
-    private void validate(PricingRequest request) {
+    /**
+     * Validate common Black-Scholes inputs.
+     */
+    private void validateRequest(PricingRequest request) {
+
         if (request == null) {
-            throw new IllegalArgumentException("Request cannot be null");
+            throw new IllegalArgumentException(
+                    "Pricing request cannot be null."
+            );
         }
 
-        if (!Double.isFinite(request.getStockPrice())
-                || !Double.isFinite(request.getStrikePrice())
-                || !Double.isFinite(request.getInterestRate())
-                || !Double.isFinite(request.getVolatility())
-                || !Double.isFinite(request.getTimeToMaturity())) {
-            throw new IllegalArgumentException(
-                    "All pricing inputs must be finite numbers");
-        }
+        validatePositive(request.stockPrice(), "Stock price");
+        validatePositive(request.strikePrice(), "Strike price");
+        validatePositive(request.volatility(), "Volatility");
+        validatePositive(request.maturity(), "Maturity");
 
-        if (request.getStockPrice() <= 0
-                || request.getStrikePrice() <= 0) {
-            throw new IllegalArgumentException(
-                    "Stock price and strike price must be positive");
-        }
+        if (request.riskFreeRate() == null
+                || !Double.isFinite(request.riskFreeRate())
+                || request.riskFreeRate() < 0) {
 
-        if (request.getVolatility() < 0
-                || request.getTimeToMaturity() < 0) {
             throw new IllegalArgumentException(
-                    "Volatility and maturity cannot be negative");
+                    "Risk-free rate must be finite and non-negative."
+            );
         }
     }
 
-    private double normalCdf(double x) {
-        return 0.5 * (1.0 + erf(x / SQRT_TWO));
-    }
+    private void validatePositive(Double value, String fieldName) {
 
-    private double erf(double x) {
-        double sign = x < 0 ? -1.0 : 1.0;
-        x = Math.abs(x);
+        if (value == null
+                || !Double.isFinite(value)
+                || value <= 0) {
 
-        double p = 0.3275911;
-        double a1 = 0.254829592;
-        double a2 = -0.284496736;
-        double a3 = 1.421413741;
-        double a4 = -1.453152027;
-        double a5 = 1.061405429;
-
-        double t = 1.0 / (1.0 + p * x);
-
-        double y = 1.0 - (((((a5 * t + a4) * t)
-                + a3) * t + a2) * t + a1) * t
-                * Math.exp(-x * x);
-
-        return sign * y;
+            throw new IllegalArgumentException(
+                    fieldName + " must be a finite positive number."
+            );
+        }
     }
 }

@@ -1,56 +1,35 @@
 
 package com.panama.dto;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 
-public class PricingRequest {
+public record PricingRequest(
 
-    private double stockPrice;
-    private double strikePrice;
+        @NotNull(message = "Stock price is required")
+        @DecimalMin(value = "0.0", inclusive = false,
+                message = "Stock price must be greater than zero")
+        Double stockPrice,
 
-    @JsonAlias("riskFreeRate")
-    private double interestRate;
+        @NotNull(message = "Strike price is required")
+        @DecimalMin(value = "0.0", inclusive = false,
+                message = "Strike price must be greater than zero")
+        Double strikePrice,
 
-    private double volatility;
-    private double timeToMaturity;
+        @NotNull(message = "Risk-free rate is required")
+        @DecimalMin(value = "0.0",
+                message = "Risk-free rate cannot be negative")
+        Double riskFreeRate,
 
-    public double getStockPrice() {
-        return stockPrice;
-    }
+        @NotNull(message = "Volatility is required")
+        @DecimalMin(value = "0.0", inclusive = false,
+                message = "Volatility must be greater than zero")
+        Double volatility,
 
-    public void setStockPrice(double stockPrice) {
-        this.stockPrice = stockPrice;
-    }
+        @NotNull(message = "Maturity is required")
+        @DecimalMin(value = "0.0", inclusive = false,
+                message = "Maturity must be greater than zero")
+        Double maturity
 
-    public double getStrikePrice() {
-        return strikePrice;
-    }
-
-    public void setStrikePrice(double strikePrice) {
-        this.strikePrice = strikePrice;
-    }
-
-    public double getInterestRate() {
-        return interestRate;
-    }
-
-    public void setInterestRate(double interestRate) {
-        this.interestRate = interestRate;
-    }
-
-    public double getVolatility() {
-        return volatility;
-    }
-
-    public void setVolatility(double volatility) {
-        this.volatility = volatility;
-    }
-
-    public double getTimeToMaturity() {
-        return timeToMaturity;
-    }
-
-    public void setTimeToMaturity(double timeToMaturity) {
-        this.timeToMaturity = timeToMaturity;
-    }
+) {
 }

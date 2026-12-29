@@ -1,19 +1,25 @@
+
 package com.panama.dto;
 
-import java.time.Instant;
-
 public record StockOptionResult(
+
         String symbol,
+
         String exchange,
-        String currency,
-        double marketPrice,
+
+        double stockPrice,
+
         double strikePrice,
-        double volatility,
-        double timeToMaturity,
-        double interestRate,
-        double callPrice,
-        double putPrice,
-        String marketDataStatus,
-        Instant priceFetchedAt,
-        String message
-) {}
+
+        String optionType,
+
+        double optionPrice,
+
+        String status,
+
+        String message,
+
+        long executionTimeNs
+
+) {
+}
