@@ -1,242 +1,256 @@
 
 package com.panama.integration;
 
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.stereotype.Service;
 
+import java.util.concurrent.atomic.AtomicLong;
+
+@Service
 public class MemoryIntegration implements AutoCloseable {
 
-    // Maximum number of financial values
-    private static final int DEFAULT_CAPACITY = 1_000_000;
-
-    // Off-heap storage contract
-    public interface OffHeapStore {
+    public interface OffHeapStore extends AutoCloseable {
 
         void writeDouble(int index, double value);
 
         double readDouble(int index);
 
+        default void clear() {
+            throw new UnsupportedOperationException(
+                    "Clear operation is not supported."
+            );
+        }
+
+        @Override
         void close();
     }
 
-    private final OffHeapStore memoryManager;
-
+    private final OffHeapStore store;
     private final int capacity;
 
-    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private final AtomicLong totalWrites = new AtomicLong();
+    private final AtomicLong totalReads = new AtomicLong();
 
-    // Number of currently accessible stored values
-    private int storedSize = 0;
+    private volatile int storedSize;
+    private volatile boolean closed;
 
-    // Performance statistics
-    private long totalWrites = 0;
-    private long totalReads = 0;
+    public MemoryIntegration(OffHeapStore store, int capacity) {
 
-    // Default constructor
-    public MemoryIntegration(OffHeapStore memoryManager) {
-        this(memoryManager, DEFAULT_CAPACITY);
-    }
-
-    // Configurable capacity constructor
-    public MemoryIntegration(
-            OffHeapStore memoryManager,
-            int capacity) {
-
-        this.memoryManager = Objects.requireNonNull(
-                memoryManager,
-                "OffHeapStore cannot be null"
-        );
+        if (store == null) {
+            throw new IllegalArgumentException(
+                    "Off-heap store cannot be null."
+            );
+        }
 
         if (capacity <= 0) {
             throw new IllegalArgumentException(
-                    "Capacity must be greater than zero"
+                    "Capacity must be greater than zero."
             );
         }
 
+        this.store = store;
         this.capacity = capacity;
     }
 
-    // Store one financial value
-    public synchronized void storeDouble(
-            int index,
-            double value) {
+    // Store one double value.
+    public synchronized void storeDouble(int index, double value) {
 
-        ensureOpen();
-        validateIndex(index);
-        validateValue(value);
+        checkOpen();
+        checkIndex(index);
+        checkFinite(value);
 
-        memoryManager.writeDouble(index, value);
+        store.writeDouble(index, value);
 
         storedSize = Math.max(storedSize, index + 1);
-
-        totalWrites++;
+        totalWrites.incrementAndGet();
     }
 
-    // Read one financial value
-    public synchronized double readDouble(int index) {
+    // Read one double value.
+    public synchronized double readFinancialData(int index) {
 
-        ensureOpen();
-        validateIndex(index);
+        checkOpen();
+        checkIndex(index);
 
         if (index >= storedSize) {
-            throw new IllegalStateException(
-                    "No financial data stored at index: " + index
+            throw new IndexOutOfBoundsException(
+                    "No stored value exists at index " + index
             );
         }
 
-        double value = memoryManager.readDouble(index);
+        double value = store.readDouble(index);
 
-        totalReads++;
+        totalReads.incrementAndGet();
 
         return value;
     }
 
-    // Store multiple financial values
-    public synchronized void storeFinancialData(double[] data) {
+    // Store multiple financial values.
+    public synchronized void storeFinancialData(double[] values) {
 
-        ensureOpen();
+        checkOpen();
 
-        Objects.requireNonNull(
-                data,
-                "Financial data cannot be null"
-        );
-
-        if (data.length > capacity) {
+        if (values == null) {
             throw new IllegalArgumentException(
-                    "Financial data exceeds memory capacity"
+                    "Values array cannot be null."
             );
         }
 
-        // Validate before writing
-        for (double value : data) {
-            validateValue(value);
-        }
-
-        for (int i = 0; i < data.length; i++) {
-
-            memoryManager.writeDouble(i, data[i]);
-
-            totalWrites++;
-        }
-
-        storedSize = data.length;
-    }
-
-    // Read multiple financial values
-    public synchronized double[] readFinancialData(int size) {
-
-        ensureOpen();
-
-        if (size < 0 || size > storedSize) {
+        if (values.length > capacity) {
             throw new IllegalArgumentException(
-                    "Requested size exceeds stored financial data"
+                    "Input length exceeds off-heap memory capacity."
             );
         }
 
-        double[] data = new double[size];
-
-        for (int i = 0; i < size; i++) {
-
-            data[i] = memoryManager.readDouble(i);
-
-            totalReads++;
+        // Validate all values before writing.
+        for (double value : values) {
+            checkFinite(value);
         }
 
-        return data;
+        for (int i = 0; i < values.length; i++) {
+
+            store.writeDouble(i, values[i]);
+
+            totalWrites.incrementAndGet();
+        }
+
+        storedSize = values.length;
     }
 
-    // Get total capacity
+    // Read multiple financial values.
+    public synchronized double[] readFinancialDataArray(int length) {
+
+        checkOpen();
+
+        if (length < 0 || length > storedSize) {
+            throw new IllegalArgumentException(
+                    "Requested length must be between 0 and "
+                            + storedSize
+            );
+        }
+
+        double[] values = new double[length];
+
+        for (int i = 0; i < length; i++) {
+
+            values[i] = store.readDouble(i);
+
+            totalReads.incrementAndGet();
+        }
+
+        return values;
+    }
+
+    // Price-oriented aliases.
+
+    public void writePrice(int index, double price) {
+        storeDouble(index, price);
+    }
+
+    public double readPrice(int index) {
+        return readFinancialData(index);
+    }
+
+    public void writePrices(double[] prices) {
+        storeFinancialData(prices);
+    }
+
+    public double[] readPrices(int length) {
+        return readFinancialDataArray(length);
+    }
+
+    // Clear stored data and statistics.
+    public synchronized void clear() {
+
+        checkOpen();
+
+        store.clear();
+
+        storedSize = 0;
+        totalWrites.set(0);
+        totalReads.set(0);
+    }
+
+    // Capacity information.
+
     public int getCapacity() {
-
         return capacity;
     }
 
-    // Get currently accessible data count
+    public int capacity() {
+        return capacity;
+    }
+
     public synchronized int getStoredSize() {
-
-        ensureOpen();
-
         return storedSize;
     }
 
-    // Get allocated memory requirement in bytes
+    // Memory statistics.
+
     public long getAllocatedBytes() {
-
-        return Math.multiplyExact(
-                (long) capacity,
-                Double.BYTES
-        );
+        return (long) capacity * Double.BYTES;
     }
 
-    // Get write operations count
-    public synchronized long getTotalWrites() {
-
-        ensureOpen();
-
-        return totalWrites;
+    public long allocatedBytes() {
+        return getAllocatedBytes();
     }
 
-    // Get read operations count
-    public synchronized long getTotalReads() {
-
-        ensureOpen();
-
-        return totalReads;
+    public long getTotalWrites() {
+        return totalWrites.get();
     }
 
-    // Get memory utilization percentage
+    public long getTotalReads() {
+        return totalReads.get();
+    }
+
     public synchronized double getMemoryUtilization() {
 
-        ensureOpen();
-
-        return (storedSize * 100.0) / capacity;
+        return (double) storedSize / capacity * 100.0;
     }
 
-    // Release native memory safely
+    // Release off-heap memory.
     public synchronized void releaseMemory() {
-
         close();
     }
 
-    // Validate array index
-    private void validateIndex(int index) {
+    // Validation methods.
+
+    private void checkIndex(int index) {
 
         if (index < 0 || index >= capacity) {
             throw new IndexOutOfBoundsException(
-                    "Invalid memory index: " + index
+                    "Index " + index
+                            + " is outside capacity " + capacity
             );
         }
     }
 
-    // Validate financial values
-    private void validateValue(double value) {
+    private void checkFinite(double value) {
 
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException(
-                    "Financial value must be finite"
+                    "Value must be finite."
             );
         }
     }
 
-    // Check memory state
-    private void ensureOpen() {
+    private void checkOpen() {
 
-        if (closed.get()) {
+        if (closed) {
             throw new IllegalStateException(
-                    "Memory integration is already closed"
+                    "Off-heap memory is closed."
             );
         }
     }
 
-    // Close and release memory
+    // Close memory safely.
     @Override
     public synchronized void close() {
 
-        if (closed.compareAndSet(false, true)) {
+        if (!closed) {
 
-            memoryManager.close();
+            closed = true;
 
-            storedSize = 0;
+            store.close();
         }
     }
 }
+

@@ -32,14 +32,9 @@ public class MultiStockController {
     public ResponseEntity<MultiStockResponse> calculateMultiple(
             @Valid @RequestBody MultiStockRequest request) {
 
-        long startTime = System.nanoTime();
-
         MultiStockResponse response =
                 multiStockPricingService.price(request);
-
-        long executionTime = System.nanoTime() - startTime;
 
         return ResponseEntity.ok(response);
     }
 }
-

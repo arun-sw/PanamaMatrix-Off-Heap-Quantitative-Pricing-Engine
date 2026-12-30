@@ -1,10 +1,269 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080d19">
+    <title>PanamaMatrix | Off-Heap Memory</title>
+    <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+
+<div class="app-shell">
+
+    <aside class="sidebar">
+        <a class="brand" href="/">
+            <span class="brand-mark">P</span>
+            <span>
+                <strong>PanamaMatrix</strong>
+                <small>QUANTITATIVE ENGINE</small>
+            </span>
+        </a>
+
+        <div class="sidebar-label">WORKSPACE</div>
+
+        <nav class="nav-menu">
+            <a class="nav-link" href="/">
+                <span>▦</span> Dashboard
+            </a>
+            <a class="nav-link" href="/#pricing">
+                <span>⌁</span> Options pricing
+            </a>
+            <a class="nav-link" href="/#multi-stock">
+                <span>▤</span> Multi-stock terminal
+            </a>
+            <a class="nav-link active" href="/memory.html">
+                <span>▣</span> Off-heap memory
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="connection-card">
+                <span class="status-dot"></span>
+                <div>
+                    <strong>Memory service</strong>
+                    <small id="memory-connection">Checking...</small>
+                </div>
+            </div>
+            <small class="sidebar-version">PanamaMatrix · Java 21</small>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <div class="eyebrow">JAVA FOREIGN MEMORY API</div>
+                <h1>Off-Heap Memory Monitor</h1>
+                <p class="page-subtitle">
+                    Store and inspect financial data outside the Java heap.
+                </p>
+            </div>
+
+            <div class="topbar-right">
+                <div class="live-indicator">
+                    <span class="status-dot"></span>
+                    MEMORY ENGINE
+                </div>
+                <div class="clock" id="current-time">--:--:--</div>
+            </div>
+        </header>
+
+        <section class="stats-grid memory-stats">
+
+            <article class="stat-card">
+                <div class="stat-heading">
+                    <span>CAPACITY</span>
+                    <span class="stat-icon">▣</span>
+                </div>
+                <strong id="memory-capacity">—</strong>
+                <small>Double value slots</small>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-heading">
+                    <span>STORED VALUES</span>
+                    <span class="stat-icon">▤</span>
+                </div>
+                <strong id="memory-stored">—</strong>
+                <small>Currently occupied slots</small>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-heading">
+                    <span>ALLOCATED MEMORY</span>
+                    <span class="stat-icon">◈</span>
+                </div>
+                <strong id="memory-bytes">—</strong>
+                <small>Allocated off-heap bytes</small>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-heading">
+                    <span>UTILIZATION</span>
+                    <span class="stat-icon">◌</span>
+                </div>
+                <strong id="memory-utilization">—</strong>
+                <small>Capacity utilization</small>
+            </article>
+
+        </section>
+
+        <section class="content-grid">
+
+            <article class="panel">
+                <div class="panel-header">
+                    <div>
+                        <div class="eyebrow">SINGLE VALUE OPERATION</div>
+                        <h2>Write Memory</h2>
+                        <p>Write a double value to an off-heap index.</p>
+                    </div>
+                </div>
+
+                <form id="memory-write-form">
+                    <div class="field">
+                        <label for="write-index">Memory index</label>
+                        <input id="write-index" type="number"
+                               min="0" step="1" value="0" required>
+                    </div>
+
+                    <div class="field">
+                        <label for="write-value">Double value</label>
+                        <input id="write-value" type="number"
+                               step="any" value="150.50" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary"
+                            id="write-button">
+                        Write Value
+                    </button>
+                </form>
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <div>
+                        <div class="eyebrow">SINGLE VALUE OPERATION</div>
+                        <h2>Read Memory</h2>
+                        <p>Read a stored double value by its index.</p>
+                    </div>
+                </div>
+
+                <form id="memory-read-form">
+                    <div class="field">
+                        <label for="read-index">Memory index</label>
+                        <input id="read-index" type="number"
+                               min="0" step="1" value="0" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-secondary"
+                            id="read-button">
+                        Read Value
+                    </button>
+                </form>
+
+                <div class="read-result" id="memory-read-result" hidden>
+                    <small>READ VALUE</small>
+                    <strong id="memory-read-value">—</strong>
+                </div>
+            </article>
+
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <div class="eyebrow">BATCH OPERATION</div>
+                    <h2>Batch Memory Storage</h2>
+                    <p>Write multiple double values in one request.</p>
+                </div>
+            </div>
+
+            <form id="memory-batch-form">
+                <div class="field">
+                    <label for="batch-values">Values</label>
+                    <textarea id="batch-values" rows="4"
+                              placeholder="150.50, 250.75, 350.25"
+                              required>150.50, 250.75, 350.25</textarea>
+                    <small>Enter comma-separated finite numbers.</small>
+                </div>
+
+                <button type="submit" class="btn btn-primary"
+                        id="batch-button">
+                    Store Batch Values
+                </button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <div class="eyebrow">MEMORY STATISTICS</div>
+                    <h2>Memory Utilization</h2>
+                    <p>Current occupied slots compared with total capacity.</p>
+                </div>
+
+                <button class="btn btn-secondary btn-small"
+                        id="refresh-memory">
+                    Refresh
+                </button>
+            </div>
+
+            <div class="progress-section">
+                <div class="progress-label">
+                    <span>Memory usage</span>
+                    <strong id="memory-progress-label">0%</strong>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="memory-progress"
+                         style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="stats-detail-grid">
+                <div class="detail-box">
+                    <small>TOTAL WRITES</small>
+                    <strong id="memory-writes">—</strong>
+                </div>
+                <div class="detail-box">
+                    <small>TOTAL READS</small>
+                    <strong id="memory-reads">—</strong>
+                </div>
+                <div class="detail-box">
+                    <small>AVAILABLE SLOTS</small>
+                    <strong id="memory-available">—</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel danger-panel">
+            <div>
+                <div class="eyebrow">MEMORY MANAGEMENT</div>
+                <h2>Clear Off-Heap Memory</h2>
+                <p>
+                    Clears stored values and resets memory operation counters.
+                    This operation cannot be undone.
+                </p>
+            </div>
+
+            <button class="btn btn-danger" id="clear-memory">
+                Clear Memory
+            </button>
+        </section>
+
+        <div id="memory-message" class="message" role="status" hidden></div>
+
+        <footer class="footer">
+            <span>PanamaMatrix Memory Integration</span>
+            <span>Java Foreign Function & Memory API</span>
+        </footer>
+
+    </main>
+</div>
+
+<script src="/js/dashboard.js" defer></script>
+<script src="/js/memory.js" defer></script>
 
 </body>
 </html>

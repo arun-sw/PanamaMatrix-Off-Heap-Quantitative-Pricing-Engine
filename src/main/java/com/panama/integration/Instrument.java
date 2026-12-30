@@ -9,7 +9,6 @@ public record Instrument(
 ) {
 
     public Instrument {
-
         if (symbol == null || symbol.isBlank()) {
             throw new IllegalArgumentException(
                     "Stock symbol cannot be empty."
@@ -34,7 +33,6 @@ public record Instrument(
         if (!exchange.equals("NSE")
                 && !exchange.equals("BSE")
                 && !exchange.equals("NASDAQ")) {
-
             throw new IllegalArgumentException(
                     "Unsupported exchange: " + exchange
             );
@@ -46,7 +44,6 @@ public record Instrument(
     }
 
     public String providerSymbol() {
-
         if ("NASDAQ".equals(exchange)) {
             return symbol;
         }
@@ -54,4 +51,3 @@ public record Instrument(
         return symbol + ":" + exchange;
     }
 }
-

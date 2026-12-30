@@ -2,33 +2,35 @@
 package com.panama.integration;
 
 import com.panama.dto.PricingRequest;
+import com.panama.service.FinancialPricingEngine;
 
+import org.springframework.stereotype.Component;
+
+@Component
 public class FinancialIntegration {
 
-    public interface FinancialEngine {
+    private final FinancialPricingEngine financialPricingEngine;
 
-        double calculateCall(PricingRequest request);
-
-        double calculatePut(PricingRequest request);
-
-        double calculateMonteCarlo(PricingRequest request);
-    }
-
-    private final FinancialEngine financialEngine;
-
-    public FinancialIntegration(FinancialEngine financialEngine) {
-        this.financialEngine = financialEngine;
+    public FinancialIntegration(
+            FinancialPricingEngine financialPricingEngine) {
+        this.financialPricingEngine = financialPricingEngine;
     }
 
     public double calculateCall(PricingRequest request) {
-        return financialEngine.calculateCall(request);
+        validateRequest(request);
+        return financialPricingEngine.calculateCall(request);
     }
 
     public double calculatePut(PricingRequest request) {
-        return financialEngine.calculatePut(request);
+        validateRequest(request);
+        return financialPricingEngine.calculatePut(request);
     }
 
-    public double calculateMonteCarlo(PricingRequest request) {
-        return financialEngine.calculateMonteCarlo(request);
+    private void validateRequest(PricingRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException(
+                    "Pricing request cannot be null."
+            );
+        }
     }
 }

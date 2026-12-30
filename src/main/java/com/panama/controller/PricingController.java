@@ -1,12 +1,9 @@
 
 package com.panama.controller;
 
-import com.panama.dto.MultiStockRequest;
-import com.panama.dto.MultiStockResponse;
 import com.panama.dto.PricingRequest;
 import com.panama.dto.PricingResponse;
 import com.panama.service.FinancialPricingEngine;
-import com.panama.service.MultiStockPricingService;
 
 import org.springframework.web.bind.annotation.*;
 
@@ -15,14 +12,9 @@ import org.springframework.web.bind.annotation.*;
 public class PricingController {
 
     private final FinancialPricingEngine engine;
-    private final MultiStockPricingService multiStockPricingService;
 
-    public PricingController(
-            FinancialPricingEngine engine,
-            MultiStockPricingService multiStockPricingService) {
-
+    public PricingController(FinancialPricingEngine engine) {
         this.engine = engine;
-        this.multiStockPricingService = multiStockPricingService;
     }
 
     /**
@@ -66,14 +58,5 @@ public class PricingController {
                 executionTime
         );
     }
-
-    /**
-     * Calculate option prices for multiple stocks.
-     */
-    @PostMapping("/multiple")
-    public MultiStockResponse calculateMultiple(
-            @RequestBody MultiStockRequest request) {
-
-        return multiStockPricingService.price(request);
-    }
 }
+
