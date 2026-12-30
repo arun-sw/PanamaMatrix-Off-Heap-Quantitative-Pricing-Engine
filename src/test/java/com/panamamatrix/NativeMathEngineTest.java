@@ -1,6 +1,7 @@
 package com.panamamatrix;
 
 import com.panamamatrix.nativebridge.NativeMathEngine;
+import com.panamamatrix.vector.OffHeapVectorEngine;
 import com.panamamatrix.vector.ScalarMathEngine;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -121,6 +122,45 @@ class NativeMathEngineTest {
             assertInstanceOf(IllegalArgumentException.class, failure.getCause());
             // The owning thread can still use the same engine and memory.
             assertEquals(20f, engine.dot(values, values, 2));
+        }
+    }
+
+    @Test
+    void reusedNativeBuffersReflectNewBatchesAndIgnoreUnusedCapacity() {
+        // Keep the same allocations and bridge open across all batches, including
+        // a short final batch. Nonzero sentinels expose an incorrect fixed count.
+        int capacity = 17;
+        try (var arena = Arena.ofConfined(); var engine = new NativeMathEngine(nativeLibrary())) {
+            var left = arena.allocate(JAVA_FLOAT, capacity);
+            var right = arena.allocate(JAVA_FLOAT, capacity);
+            var leftView = left.asReadOnly();
+            var rightView = right.asReadOnly();
+            int batch = 0;
+            for (int count : new int[]{17, 8, 0, 9, 1, 17}) {
+                batch++;
+                float[] a = new float[count];
+                float[] b = new float[count];
+                for (int i = 0; i < capacity; i++) {
+                    float x = i < count ? batch * 3f - i : 123f;
+                    float y = i < count ? i % 5 - batch : -321f;
+                    left.setAtIndex(JAVA_FLOAT, i, x);
+                    right.setAtIndex(JAVA_FLOAT, i, y);
+                    if (i < count) {
+                        a[i] = x;
+                        b[i] = y;
+                    }
+                }
+
+                float expected = ScalarMathEngine.dot(a, b);
+                var originalLeft = left.toArray(JAVA_FLOAT);
+                var originalRight = right.toArray(JAVA_FLOAT);
+                assertEquals(expected, engine.dot(leftView, rightView, count),
+                        "native C, batch " + batch);
+                assertEquals(expected, OffHeapVectorEngine.dot(leftView, rightView, count),
+                        "off-heap SIMD, batch " + batch);
+                assertArrayEquals(originalLeft, left.toArray(JAVA_FLOAT));
+                assertArrayEquals(originalRight, right.toArray(JAVA_FLOAT));
+            }
         }
     }
 
