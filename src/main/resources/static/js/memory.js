@@ -1,498 +1,339 @@
 
 "use strict";
 
+const MEMORY_API = "/api/memory";
+
 document.addEventListener("DOMContentLoaded", () => {
+    initializeMemoryControls();
+    refreshMemoryInfo();
+});
 
-    const API = "/api/memory";
+function initializeMemoryControls() {
+    document.getElementById("refresh-memory")
+        ?.addEventListener("click", refreshMemoryInfo);
 
-    const messageElement =
-        document.getElementById("memory-message");
-
-    function showMessage(message, type = "success") {
-
-        if (!messageElement) return;
-
-        messageElement.textContent = message;
-
-        messageElement.className =
-            "message " +
-            (type === "success"
-                ? "success-message"
-                : "error-message");
-
-        messageElement.hidden = false;
-    }
-
-    function hideMessage() {
-        if (messageElement) {
-            messageElement.hidden = true;
-        }
-    }
-
-    async function apiRequest(url, options = {}) {
-
-        const response = await fetch(url, {
-            ...options,
-            headers: {
-                "Accept": "application/json",
-                ...(options.body
-                    ? { "Content-Type": "application/json" }
-                    : {}),
-                ...options.headers
-            }
+    document.getElementById("memory-write-form")
+        ?.addEventListener("submit", async event => {
+            event.preventDefault();
+            await writeMemoryValue();
         });
 
-        const text = await response.text();
+    document.getElementById("memory-read-form")
+        ?.addEventListener("submit", async event => {
+            event.preventDefault();
+            await readMemoryValue();
+        });
 
-        let data = {};
+    document.getElementById("memory-batch-form")
+        ?.addEventListener("submit", async event => {
+            event.preventDefault();
+            await writeBatchMemory();
+        });
 
-        if (text) {
-            try {
-                data = JSON.parse(text);
-            } catch {
-                data = { message: text };
-            }
-        }
+    document.getElementById("clear-memory")
+        ?.addEventListener("click", clearMemory);
+}
 
-        if (!response.ok) {
-            throw new Error(
-                data.message ||
-                data.error ||
-                "Request failed with HTTP " + response.status
-            );
-        }
+async function refreshMemoryInfo() {
+    try {
+        const response = await fetch(`${MEMORY_API}/info`, {
+            headers: { "Accept": "application/json" },
+            cache: "no-store"
+        });
 
-        return data;
-    }
+        const data = await readMemoryResponse(response);
 
-    function getInteger(id, label) {
-
-        const input = document.getElementById(id);
-        const value = Number(input.value);
-
-        if (
-            input.value.trim() === "" ||
-            !Number.isSafeInteger(value) ||
-            value < 0
-        ) {
-            throw new Error(
-                label + " must be a non-negative integer."
-            );
-        }
-
-        return value;
-    }
-
-    function getFiniteNumber(id, label) {
-
-        const input = document.getElementById(id);
-        const value = Number(input.value);
-
-        if (
-            input.value.trim() === "" ||
-            !Number.isFinite(value)
-        ) {
-            throw new Error(
-                label + " must be a valid finite number."
-            );
-        }
-
-        return value;
-    }
-
-    function displayNumber(value) {
-
-        if (value === null || value === undefined) {
-            return "—";
-        }
-
-        const number = Number(value);
-
-        return Number.isFinite(number)
-            ? number.toLocaleString("en-IN")
-            : "—";
-    }
-
-    // -------------------------------------------------------
-    // REFRESH MEMORY INFORMATION
-    // -------------------------------------------------------
-
-    async function refreshMemoryInfo() {
-
-        try {
-
-            const data = await apiRequest(API + "/info");
-
-            updateMemoryDashboard(data);
-
-            const connection =
-                document.getElementById("memory-connection");
-
-            if (connection) {
-                connection.textContent = "Connected";
-            }
-
-        } catch (error) {
-
-            const connection =
-                document.getElementById("memory-connection");
-
-            if (connection) {
-                connection.textContent = "Unavailable";
-            }
-
-            console.error("Memory information error:", error);
-            showMessage(error.message, "error");
-        }
-    }
-
-    function updateMemoryDashboard(data) {
-
-        const capacity = Number(data.capacity);
-        const storedSize = Number(data.storedSize);
+        const capacity = Number(data.capacity ?? 0);
+        const stored = Number(data.storedSize ?? 0);
+        const allocatedBytes = Number(data.allocatedBytes ?? 0);
 
         const utilization = Number(
             data.utilization ??
             data.memoryUtilization ??
-            (
-                Number.isFinite(capacity) && capacity > 0
-                    ? storedSize / capacity * 100
-                    : 0
-            )
+            (capacity > 0 ? stored / capacity * 100 : 0)
         );
 
-        document.getElementById("memory-capacity").textContent =
-            displayNumber(data.capacity);
+        setMemoryText("memory-capacity", formatNumber(capacity));
+        setMemoryText("memory-stored", formatNumber(stored));
+        setMemoryText("memory-bytes", formatBytes(allocatedBytes));
+        setMemoryText(
+            "memory-utilization",
+            `${formatNumber(utilization, 2)}%`
+        );
 
-        document.getElementById("memory-stored").textContent =
-            displayNumber(data.storedSize);
+        setMemoryText(
+            "memory-writes",
+            formatNumber(data.totalWrites ?? 0)
+        );
 
-        document.getElementById("memory-bytes").textContent =
-            formatBytes(data.allocatedBytes);
+        setMemoryText(
+            "memory-reads",
+            formatNumber(data.totalReads ?? 0)
+        );
 
-        document.getElementById("memory-utilization").textContent =
-            Number.isFinite(utilization)
-                ? utilization.toFixed(2) + "%"
-                : "—";
+        setMemoryText(
+            "memory-available",
+            formatNumber(Math.max(0, capacity - stored))
+        );
 
-        document.getElementById("memory-writes").textContent =
-            displayNumber(data.totalWrites);
+        const progress = document.getElementById("memory-progress");
 
-        document.getElementById("memory-reads").textContent =
-            displayNumber(data.totalReads);
+        if (progress) {
+            const percentage = Math.min(
+                100,
+                Math.max(0, utilization)
+            );
 
-        const available =
-            Number.isFinite(capacity) && Number.isFinite(storedSize)
-                ? Math.max(0, capacity - storedSize)
-                : null;
+            progress.style.width = `${percentage}%`;
+            progress.setAttribute("aria-valuenow", String(percentage));
+        }
 
-        document.getElementById("memory-available").textContent =
-            displayNumber(available);
+        setMemoryText(
+            "memory-progress-label",
+            `${formatNumber(utilization, 2)}% utilized`
+        );
 
-        const safeUtilization = Number.isFinite(utilization)
-            ? Math.max(0, Math.min(100, utilization))
-            : 0;
+        document.dispatchEvent(
+            new CustomEvent("panama:memory-updated", {
+                detail: data
+            })
+        );
 
-        document.getElementById("memory-progress").style.width =
-            safeUtilization + "%";
+    } catch (error) {
+        showMemoryMessage(error.message, "error");
+    }
+}
 
-        document.getElementById("memory-progress-label").textContent =
-            safeUtilization.toFixed(2) + "%";
+async function writeMemoryValue() {
+    const index = Number(
+        document.getElementById("write-index")?.value
+    );
+
+    const value = Number(
+        document.getElementById("write-value")?.value
+    );
+
+    if (!Number.isInteger(index) || index < 0 || !Number.isFinite(value)) {
+        showMemoryMessage(
+            "Enter a valid non-negative index and numeric value.",
+            "error"
+        );
+        return;
     }
 
-    function formatBytes(bytes) {
+    try {
+        const response = await fetch(`${MEMORY_API}/write`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({ index, value })
+        });
 
-        if (bytes === null || bytes === undefined) {
-            return "—";
-        }
+        await readMemoryResponse(response);
 
-        const value = Number(bytes);
+        showMemoryMessage(
+            `Successfully wrote ${value} at index ${index}.`,
+            "success"
+        );
 
-        if (!Number.isFinite(value)) {
-            return "—";
-        }
+        await refreshMemoryInfo();
 
-        if (value < 1024) {
-            return value + " B";
-        }
+    } catch (error) {
+        showMemoryMessage(error.message, "error");
+    }
+}
 
-        if (value < 1024 * 1024) {
-            return (value / 1024).toFixed(2) + " KB";
-        }
+async function readMemoryValue() {
+    const index = Number(
+        document.getElementById("read-index")?.value
+    );
 
-        return (value / (1024 * 1024)).toFixed(2) + " MB";
+    if (!Number.isInteger(index) || index < 0) {
+        showMemoryMessage("Enter a valid non-negative index.", "error");
+        return;
     }
 
-    // -------------------------------------------------------
-    // WRITE SINGLE VALUE
-    // -------------------------------------------------------
-
-    const writeForm =
-        document.getElementById("memory-write-form");
-
-    writeForm.addEventListener("submit", async event => {
-
-        event.preventDefault();
-        hideMessage();
-
-        let index;
-        let value;
-
-        try {
-
-            index = getInteger("write-index", "Memory index");
-            value = getFiniteNumber("write-value", "Value");
-
-        } catch (error) {
-
-            showMessage(error.message, "error");
-            return;
-        }
-
-        const button = document.getElementById("write-button");
-
-        button.disabled = true;
-        button.textContent = "Writing...";
-
-        try {
-
-            const data = await apiRequest(API + "/write", {
-                method: "POST",
-                body: JSON.stringify({
-                    index: index,
-                    value: value
-                })
-            });
-
-            showMessage(
-                data.message ||
-                "Value successfully written at index " + index
-            );
-
-            await refreshMemoryInfo();
-
-        } catch (error) {
-
-            showMessage(error.message, "error");
-
-        } finally {
-
-            button.disabled = false;
-            button.textContent = "Write Value";
-        }
-    });
-
-    // -------------------------------------------------------
-    // READ SINGLE VALUE
-    // -------------------------------------------------------
-
-    const readForm =
-        document.getElementById("memory-read-form");
-
-    readForm.addEventListener("submit", async event => {
-
-        event.preventDefault();
-        hideMessage();
-
-        let index;
-
-        try {
-            index = getInteger("read-index", "Memory index");
-        } catch (error) {
-            showMessage(error.message, "error");
-            return;
-        }
-
-        const button = document.getElementById("read-button");
-
-        button.disabled = true;
-        button.textContent = "Reading...";
-
-        try {
-
-            const data = await apiRequest(
-                API + "/read/" + encodeURIComponent(index)
-            );
-
-            const value = data.value;
-
-            if (value === undefined || value === null) {
-                throw new Error(
-                    "The memory API did not return a value."
-                );
+    try {
+        const response = await fetch(
+            `${MEMORY_API}/read/${encodeURIComponent(index)}`,
+            {
+                headers: { "Accept": "application/json" },
+                cache: "no-store"
             }
+        );
 
-            document.getElementById("memory-read-value").textContent =
-                displayNumber(value);
+        const data = await readMemoryResponse(response);
 
-            document.getElementById("memory-read-result").hidden =
-                false;
+        // Supports common response shapes:
+        // { value: 12.5 }, { data: 12.5 }, or a raw number.
+        const value = typeof data === "number"
+            ? data
+            : data.value ?? data.data ?? data.result;
 
-            showMessage(
-                data.message ||
-                "Successfully read value from index " + index
+        if (value === undefined || !Number.isFinite(Number(value))) {
+            throw new Error(
+                "The memory read response does not contain a numeric value."
             );
-
-            await refreshMemoryInfo();
-
-        } catch (error) {
-
-            showMessage(error.message, "error");
-
-        } finally {
-
-            button.disabled = false;
-            button.textContent = "Read Value";
-        }
-    });
-
-    // -------------------------------------------------------
-    // BATCH WRITE
-    // -------------------------------------------------------
-
-    const batchForm =
-        document.getElementById("memory-batch-form");
-
-    batchForm.addEventListener("submit", async event => {
-
-        event.preventDefault();
-        hideMessage();
-
-        const raw =
-            document.getElementById("batch-values").value;
-
-        let values;
-
-        try {
-
-            values = raw
-                .split(",")
-                .map(item => item.trim())
-                .map(item => {
-
-                    if (item === "") {
-                        throw new Error(
-                            "Remove empty entries from the batch values."
-                        );
-                    }
-
-                    const number = Number(item);
-
-                    if (!Number.isFinite(number)) {
-                        throw new Error(
-                            "Every batch value must be a finite number."
-                        );
-                    }
-
-                    return number;
-                });
-
-            if (values.length === 0) {
-                throw new Error("Enter at least one value.");
-            }
-
-        } catch (error) {
-
-            showMessage(error.message, "error");
-            return;
         }
 
-        const button = document.getElementById("batch-button");
+        setMemoryText("memory-read-value", String(value));
 
-        button.disabled = true;
-        button.textContent = "Storing...";
+        const result = document.getElementById("memory-read-result");
+        if (result) result.hidden = false;
 
-        try {
+        showMemoryMessage(
+            `Successfully read index ${index}.`,
+            "success"
+        );
 
-            const data = await apiRequest(API + "/batch", {
-                method: "POST",
-                body: JSON.stringify(values)
-            });
+        await refreshMemoryInfo();
 
-            showMessage(
-                data.message ||
-                values.length + " values stored successfully."
-            );
+    } catch (error) {
+        showMemoryMessage(error.message, "error");
+    }
+}
 
-            await refreshMemoryInfo();
+async function writeBatchMemory() {
+    const input = document.getElementById("batch-values")?.value || "";
 
-        } catch (error) {
+    const values = input
+        .split(/[\s,;]+/)
+        .map(value => value.trim())
+        .filter(Boolean)
+        .map(Number);
 
-            showMessage(error.message, "error");
+    if (values.length === 0 || values.some(value => !Number.isFinite(value))) {
+        showMemoryMessage(
+            "Enter one or more valid numbers separated by commas or spaces.",
+            "error"
+        );
+        return;
+    }
 
-        } finally {
-
-            button.disabled = false;
-            button.textContent = "Store Batch Values";
-        }
-    });
-
-    // -------------------------------------------------------
-    // REFRESH BUTTON
-    // -------------------------------------------------------
-
-    document.getElementById("refresh-memory")
-        .addEventListener("click", async () => {
-
-            hideMessage();
-            await refreshMemoryInfo();
-
-            if (messageElement.hidden) {
-                showMessage("Memory statistics refreshed.");
-            }
+    try {
+        const response = await fetch(`${MEMORY_API}/batch`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify(values)
         });
 
-    // -------------------------------------------------------
-    // CLEAR MEMORY
-    // -------------------------------------------------------
+        await readMemoryResponse(response);
 
-    document.getElementById("clear-memory")
-        .addEventListener("click", async () => {
+        showMemoryMessage(
+            `Batch write completed for ${values.length} values.`,
+            "success"
+        );
 
-            const confirmed = window.confirm(
-                "Are you sure you want to clear all off-heap memory values?"
-            );
+        await refreshMemoryInfo();
 
-            if (!confirmed) return;
+    } catch (error) {
+        showMemoryMessage(error.message, "error");
+    }
+}
 
-            hideMessage();
+async function clearMemory() {
+    const confirmed = window.confirm(
+        "Are you sure you want to clear the off-heap memory?"
+    );
 
-            const button =
-                document.getElementById("clear-memory");
+    if (!confirmed) return;
 
-            button.disabled = true;
-            button.textContent = "Clearing...";
-
-            try {
-
-                const data = await apiRequest(API + "/clear", {
-                    method: "DELETE"
-                });
-
-                document.getElementById("memory-read-result").hidden =
-                    true;
-
-                showMessage(
-                    data.message ||
-                    "Off-heap memory cleared successfully."
-                );
-
-                await refreshMemoryInfo();
-
-            } catch (error) {
-
-                showMessage(error.message, "error");
-
-            } finally {
-
-                button.disabled = false;
-                button.textContent = "Clear Memory";
-            }
+    try {
+        const response = await fetch(`${MEMORY_API}/clear`, {
+            method: "DELETE",
+            headers: { "Accept": "application/json" }
         });
 
-    // Initial statistics and periodic refresh.
-    refreshMemoryInfo();
+        await readMemoryResponse(response);
 
-    setInterval(refreshMemoryInfo, 15000);
+        showMemoryMessage(
+            "Off-heap memory clear request completed.",
+            "success"
+        );
 
-});
+        await refreshMemoryInfo();
+
+    } catch (error) {
+        showMemoryMessage(error.message, "error");
+    }
+}
+
+async function readMemoryResponse(response) {
+    let data = null;
+    const text = await response.text();
+
+    if (text) {
+        try {
+            data = JSON.parse(text);
+        } catch {
+            data = text;
+        }
+    }
+
+    if (!response.ok) {
+        const message = typeof data === "object" && data !== null
+            ? data.message || data.error
+            : data;
+
+        throw new Error(
+            message || `Memory API request failed: HTTP ${response.status}`
+        );
+    }
+
+    return data;
+}
+
+function showMemoryMessage(message, type = "success") {
+    const element = document.getElementById("memory-message");
+    if (!element) return;
+
+    element.textContent = message;
+    element.classList.remove("success", "error", "warning");
+    element.classList.add(type);
+    element.hidden = false;
+}
+
+function setMemoryText(id, value) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+}
+
+function formatNumber(value, digits = 0) {
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) return "—";
+
+    return number.toLocaleString("en-IN", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+    });
+}
+
+function formatBytes(bytes) {
+    const number = Number(bytes);
+
+    if (!Number.isFinite(number) || number < 0) return "—";
+    if (number === 0) return "0 B";
+
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    const index = Math.min(
+        Math.floor(Math.log(number) / Math.log(1024)),
+        units.length - 1
+    );
+
+    return `${(number / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
+}
+
+window.PanamaMemory = {
+    refreshMemoryInfo,
+    writeMemoryValue,
+    readMemoryValue,
+    writeBatchMemory,
+    clearMemory
+};
+

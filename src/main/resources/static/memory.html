@@ -4,266 +4,414 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080d19">
+
     <title>PanamaMatrix | Off-Heap Memory</title>
+
     <link rel="stylesheet" href="/css/style.css">
+
+    <style>
+        .memory-page {
+            padding: 28px;
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+
+        .memory-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 28px;
+        }
+
+        .memory-header h1 {
+            margin: 0 0 8px;
+        }
+
+        .memory-header p {
+            color: #aebbd0;
+            margin: 0;
+        }
+
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+
+        .memory-card,
+        .memory-panel {
+            background: #111d31;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 14px;
+            padding: 22px;
+        }
+
+        .memory-card .metric-label {
+            color: #aebbd0;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .memory-card .metric-value {
+            font-size: 27px;
+            font-weight: 700;
+            color: #ffffff;
+            overflow-wrap: anywhere;
+        }
+
+        .memory-layout {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .memory-panel h2 {
+            margin-top: 0;
+            margin-bottom: 18px;
+            font-size: 18px;
+        }
+
+        .memory-panel form {
+            display: grid;
+            gap: 14px;
+        }
+
+        .memory-panel label {
+            display: block;
+            margin-bottom: 7px;
+            color: #aebbd0;
+            font-size: 13px;
+        }
+
+        .memory-panel input,
+        .memory-panel textarea {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            color: #ffffff;
+            background: #0b1526;
+            border: 1px solid #30415c;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .memory-panel input:focus,
+        .memory-panel textarea:focus {
+            border-color: #4c9cff;
+        }
+
+        .memory-panel button,
+        .memory-header button {
+            padding: 11px 17px;
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .memory-primary {
+            background: #2678e8;
+            color: white;
+        }
+
+        .memory-secondary {
+            background: #263750;
+            color: white;
+        }
+
+        .memory-danger {
+            background: #a83245;
+            color: white;
+        }
+
+        .memory-progress-track {
+            width: 100%;
+            height: 12px;
+            overflow: hidden;
+            background: #263750;
+            border-radius: 20px;
+            margin: 15px 0 8px;
+        }
+
+        #memory-progress {
+            width: 0%;
+            height: 100%;
+            background: #36b98a;
+            border-radius: 20px;
+            transition: width 0.3s ease;
+        }
+
+        #memory-message {
+            margin-top: 20px;
+            padding: 13px;
+            border-radius: 8px;
+        }
+
+        #memory-message.success {
+            color: #6ce0ad;
+            background: rgba(54,185,138,0.12);
+        }
+
+        #memory-message.error {
+            color: #ff8493;
+            background: rgba(220,65,85,0.12);
+        }
+
+        #memory-message.warning {
+            color: #ffd27a;
+            background: rgba(255,190,60,0.12);
+        }
+
+        #memory-read-result {
+            margin-top: 14px;
+            padding: 12px;
+            background: #0b1526;
+            border-radius: 8px;
+        }
+
+        .memory-footer {
+            margin-top: 28px;
+            color: #8291a8;
+            font-size: 12px;
+        }
+
+        @media (max-width: 1000px) {
+            .memory-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 650px) {
+            .memory-page {
+                padding: 16px;
+            }
+
+            .memory-grid,
+            .memory-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
+
 <body>
 
-<div class="app-shell">
+<div class="memory-page">
 
-    <aside class="sidebar">
-        <a class="brand" href="/">
-            <span class="brand-mark">P</span>
-            <span>
-                <strong>PanamaMatrix</strong>
-                <small>QUANTITATIVE ENGINE</small>
-            </span>
-        </a>
-
-        <div class="sidebar-label">WORKSPACE</div>
-
-        <nav class="nav-menu">
-            <a class="nav-link" href="/">
-                <span>▦</span> Dashboard
-            </a>
-            <a class="nav-link" href="/#pricing">
-                <span>⌁</span> Options pricing
-            </a>
-            <a class="nav-link" href="/#multi-stock">
-                <span>▤</span> Multi-stock terminal
-            </a>
-            <a class="nav-link active" href="/memory.html">
-                <span>▣</span> Off-heap memory
-            </a>
-        </nav>
-
-        <div class="sidebar-bottom">
-            <div class="connection-card">
-                <span class="status-dot"></span>
-                <div>
-                    <strong>Memory service</strong>
-                    <small id="memory-connection">Checking...</small>
-                </div>
-            </div>
-            <small class="sidebar-version">PanamaMatrix · Java 21</small>
+    <header class="memory-header">
+        <div>
+            <h1>Off-Heap Memory Management</h1>
+            <p>Monitor and manage PanamaMatrix native memory storage.</p>
         </div>
-    </aside>
 
-    <main class="main-content">
+        <div>
+            <button
+                    type="button"
+                    class="memory-secondary"
+                    onclick="window.location.href='/'">
+                Back to Dashboard
+            </button>
 
-        <header class="topbar">
-            <div>
-                <div class="eyebrow">JAVA FOREIGN MEMORY API</div>
-                <h1>Off-Heap Memory Monitor</h1>
-                <p class="page-subtitle">
-                    Store and inspect financial data outside the Java heap.
-                </p>
+            <button
+                    type="button"
+                    id="refresh-memory"
+                    class="memory-primary">
+                Refresh
+            </button>
+        </div>
+    </header>
+
+    <!-- Memory statistics -->
+    <section class="memory-grid">
+
+        <article class="memory-card">
+            <div class="metric-label">Memory Capacity</div>
+            <div class="metric-value" id="memory-capacity">—</div>
+        </article>
+
+        <article class="memory-card">
+            <div class="metric-label">Stored Elements</div>
+            <div class="metric-value" id="memory-stored">—</div>
+        </article>
+
+        <article class="memory-card">
+            <div class="metric-label">Allocated Memory</div>
+            <div class="metric-value" id="memory-bytes">—</div>
+        </article>
+
+        <article class="memory-card">
+            <div class="metric-label">Memory Utilization</div>
+            <div class="metric-value" id="memory-utilization">—</div>
+        </article>
+
+    </section>
+
+    <!-- Utilization -->
+    <section class="memory-panel" style="margin-bottom: 22px;">
+        <h2>Memory Utilization</h2>
+
+        <div class="memory-progress-track">
+            <div
+                    id="memory-progress"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="0">
             </div>
+        </div>
 
-            <div class="topbar-right">
-                <div class="live-indicator">
-                    <span class="status-dot"></span>
-                    MEMORY ENGINE
-                </div>
-                <div class="clock" id="current-time">--:--:--</div>
-            </div>
-        </header>
+        <div id="memory-progress-label">Waiting for memory information...</div>
 
-        <section class="stats-grid memory-stats">
+        <p>
+            Available Elements:
+            <strong id="memory-available">—</strong>
+        </p>
 
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>CAPACITY</span>
-                    <span class="stat-icon">▣</span>
-                </div>
-                <strong id="memory-capacity">—</strong>
-                <small>Double value slots</small>
-            </article>
+        <p>
+            Total Writes:
+            <strong id="memory-writes">0</strong>
+            &nbsp; | &nbsp;
+            Total Reads:
+            <strong id="memory-reads">0</strong>
+        </p>
+    </section>
 
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>STORED VALUES</span>
-                    <span class="stat-icon">▤</span>
-                </div>
-                <strong id="memory-stored">—</strong>
-                <small>Currently occupied slots</small>
-            </article>
+    <section class="memory-layout">
 
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>ALLOCATED MEMORY</span>
-                    <span class="stat-icon">◈</span>
-                </div>
-                <strong id="memory-bytes">—</strong>
-                <small>Allocated off-heap bytes</small>
-            </article>
+        <!-- Write operation -->
+        <article class="memory-panel">
+            <h2>Write Memory</h2>
 
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>UTILIZATION</span>
-                    <span class="stat-icon">◌</span>
-                </div>
-                <strong id="memory-utilization">—</strong>
-                <small>Capacity utilization</small>
-            </article>
+            <form id="memory-write-form">
 
-        </section>
-
-        <section class="content-grid">
-
-            <article class="panel">
-                <div class="panel-header">
-                    <div>
-                        <div class="eyebrow">SINGLE VALUE OPERATION</div>
-                        <h2>Write Memory</h2>
-                        <p>Write a double value to an off-heap index.</p>
-                    </div>
-                </div>
-
-                <form id="memory-write-form">
-                    <div class="field">
-                        <label for="write-index">Memory index</label>
-                        <input id="write-index" type="number"
-                               min="0" step="1" value="0" required>
-                    </div>
-
-                    <div class="field">
-                        <label for="write-value">Double value</label>
-                        <input id="write-value" type="number"
-                               step="any" value="150.50" required>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary"
-                            id="write-button">
-                        Write Value
-                    </button>
-                </form>
-            </article>
-
-            <article class="panel">
-                <div class="panel-header">
-                    <div>
-                        <div class="eyebrow">SINGLE VALUE OPERATION</div>
-                        <h2>Read Memory</h2>
-                        <p>Read a stored double value by its index.</p>
-                    </div>
-                </div>
-
-                <form id="memory-read-form">
-                    <div class="field">
-                        <label for="read-index">Memory index</label>
-                        <input id="read-index" type="number"
-                               min="0" step="1" value="0" required>
-                    </div>
-
-                    <button type="submit" class="btn btn-secondary"
-                            id="read-button">
-                        Read Value
-                    </button>
-                </form>
-
-                <div class="read-result" id="memory-read-result" hidden>
-                    <small>READ VALUE</small>
-                    <strong id="memory-read-value">—</strong>
-                </div>
-            </article>
-
-        </section>
-
-        <section class="panel">
-            <div class="panel-header">
                 <div>
-                    <div class="eyebrow">BATCH OPERATION</div>
-                    <h2>Batch Memory Storage</h2>
-                    <p>Write multiple double values in one request.</p>
+                    <label for="write-index">Memory Index</label>
+                    <input
+                            type="number"
+                            id="write-index"
+                            min="0"
+                            step="1"
+                            placeholder="Enter memory index"
+                            required>
                 </div>
+
+                <div>
+                    <label for="write-value">Numeric Value</label>
+                    <input
+                            type="number"
+                            id="write-value"
+                            step="any"
+                            placeholder="Enter value"
+                            required>
+                </div>
+
+                <button
+                        type="submit"
+                        id="write-button"
+                        class="memory-primary">
+                    Write Value
+                </button>
+
+            </form>
+        </article>
+
+        <!-- Read operation -->
+        <article class="memory-panel">
+            <h2>Read Memory</h2>
+
+            <form id="memory-read-form">
+
+                <div>
+                    <label for="read-index">Memory Index</label>
+                    <input
+                            type="number"
+                            id="read-index"
+                            min="0"
+                            step="1"
+                            placeholder="Enter memory index"
+                            required>
+                </div>
+
+                <button
+                        type="submit"
+                        id="read-button"
+                        class="memory-primary">
+                    Read Value
+                </button>
+
+            </form>
+
+            <div id="memory-read-result" hidden>
+                Retrieved Value:
+                <strong id="memory-read-value">—</strong>
             </div>
+        </article>
+
+        <!-- Batch write -->
+        <article class="memory-panel">
+            <h2>Batch Memory Write</h2>
 
             <form id="memory-batch-form">
-                <div class="field">
-                    <label for="batch-values">Values</label>
-                    <textarea id="batch-values" rows="4"
-                              placeholder="150.50, 250.75, 350.25"
-                              required>150.50, 250.75, 350.25</textarea>
-                    <small>Enter comma-separated finite numbers.</small>
-                </div>
 
-                <button type="submit" class="btn btn-primary"
-                        id="batch-button">
-                    Store Batch Values
-                </button>
-            </form>
-        </section>
-
-        <section class="panel">
-            <div class="panel-header">
                 <div>
-                    <div class="eyebrow">MEMORY STATISTICS</div>
-                    <h2>Memory Utilization</h2>
-                    <p>Current occupied slots compared with total capacity.</p>
+                    <label for="batch-values">
+                        Enter values separated by commas or spaces
+                    </label>
+
+                    <textarea
+                            id="batch-values"
+                            rows="5"
+                            placeholder="100.5, 200.5, 300.5"
+                            required></textarea>
                 </div>
 
-                <button class="btn btn-secondary btn-small"
-                        id="refresh-memory">
-                    Refresh
+                <button
+                        type="submit"
+                        id="batch-button"
+                        class="memory-primary">
+                    Write Batch
                 </button>
-            </div>
 
-            <div class="progress-section">
-                <div class="progress-label">
-                    <span>Memory usage</span>
-                    <strong id="memory-progress-label">0%</strong>
-                </div>
-                <div class="progress-track">
-                    <div class="progress-fill" id="memory-progress"
-                         style="width: 0%"></div>
-                </div>
-            </div>
+            </form>
+        </article>
 
-            <div class="stats-detail-grid">
-                <div class="detail-box">
-                    <small>TOTAL WRITES</small>
-                    <strong id="memory-writes">—</strong>
-                </div>
-                <div class="detail-box">
-                    <small>TOTAL READS</small>
-                    <strong id="memory-reads">—</strong>
-                </div>
-                <div class="detail-box">
-                    <small>AVAILABLE SLOTS</small>
-                    <strong id="memory-available">—</strong>
-                </div>
-            </div>
-        </section>
+        <!-- Clear memory -->
+        <article class="memory-panel">
+            <h2>Memory Administration</h2>
 
-        <section class="panel danger-panel">
-            <div>
-                <div class="eyebrow">MEMORY MANAGEMENT</div>
-                <h2>Clear Off-Heap Memory</h2>
-                <p>
-                    Clears stored values and resets memory operation counters.
-                    This operation cannot be undone.
-                </p>
-            </div>
+            <p>
+                Clear the off-heap memory storage using the backend
+                memory manager.
+            </p>
 
-            <button class="btn btn-danger" id="clear-memory">
+            <button
+                    type="button"
+                    id="clear-memory"
+                    class="memory-danger">
                 Clear Memory
             </button>
-        </section>
 
-        <div id="memory-message" class="message" role="status" hidden></div>
+            <p style="color: #ff8493; font-size: 12px;">
+                Warning: This operation may permanently remove stored
+                values from the current memory store.
+            </p>
+        </article>
 
-        <footer class="footer">
-            <span>PanamaMatrix Memory Integration</span>
-            <span>Java Foreign Function & Memory API</span>
-        </footer>
+    </section>
 
-    </main>
+    <div id="memory-message" hidden></div>
+
+    <footer class="memory-footer">
+        PanamaMatrix Quantitative Pricing Engine |
+        Off-Heap Memory Management
+    </footer>
+
 </div>
 
-<script src="/js/dashboard.js" defer></script>
-<script src="/js/memory.js" defer></script>
+<script src="/js/memory.js"></script>
 
 </body>
 </html>

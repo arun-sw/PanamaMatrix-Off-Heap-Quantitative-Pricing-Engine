@@ -4,345 +4,1371 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#080d19">
+
+    <meta name="description"
+          content="PanamaMatrix Off-Heap Quantitative Pricing Engine">
+
     <title>PanamaMatrix | Quantitative Pricing Engine</title>
+
     <link rel="stylesheet" href="/css/style.css">
-    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
+
 <body>
 
-<div class="app-shell">
+<div class="app-container">
+
+    <!-- ==========================================
+         SIDEBAR
+    =========================================== -->
 
     <aside class="sidebar">
-        <a class="brand" href="/">
-            <span class="brand-mark">P</span>
-            <span>
-                <strong>PanamaMatrix</strong>
-                <small>QUANTITATIVE ENGINE</small>
-            </span>
-        </a>
 
-        <div class="sidebar-label">WORKSPACE</div>
+        <div class="sidebar-brand">
+            <div class="brand-logo">P</div>
 
-        <nav class="nav-menu">
-            <a class="nav-link active" href="/">
-                <span>▦</span> Dashboard
+            <div class="brand-details">
+                <h2>PanamaMatrix</h2>
+                <span>QUANTITATIVE ENGINE</span>
+            </div>
+        </div>
+
+        <div class="sidebar-status">
+            <span id="sidebar-status-dot" class="status-dot"></span>
+            <span id="backend-status">Checking backend...</span>
+        </div>
+
+        <nav class="sidebar-navigation">
+
+            <p class="nav-heading">MAIN MENU</p>
+
+            <a href="#dashboard"
+               class="nav-link active"
+               data-page="dashboard">
+                <span>▦</span>
+                Dashboard
             </a>
-            <a class="nav-link" href="#pricing">
-                <span>⌁</span> Options pricing
+
+            <a href="#pricing"
+               class="nav-link"
+               data-page="pricing">
+                <span>◈</span>
+                Options Pricing
             </a>
-            <a class="nav-link" href="#multi-stock">
-                <span>▤</span> Multi-stock terminal
+
+            <a href="#multi-stock"
+               class="nav-link"
+               data-page="multi-stock">
+                <span>▤</span>
+                Multi-Stock Terminal
             </a>
-            <a class="nav-link" href="/memory.html">
-                <span>▣</span> Off-heap memory
+
+            <a href="#market-data"
+               class="nav-link"
+               data-page="market-data">
+                <span>⌁</span>
+                Market Data
             </a>
+
+            <p class="nav-heading">SYSTEM</p>
+
+            <a href="#memory"
+               class="nav-link"
+               data-page="memory">
+                <span>▣</span>
+                Off-Heap Memory
+            </a>
+
+            <a href="#jvm"
+               class="nav-link"
+               data-page="jvm">
+                <span>◉</span>
+                JVM Monitoring
+            </a>
+
+            <a href="#history"
+               class="nav-link"
+               data-page="history">
+                <span>◷</span>
+                Pricing History
+            </a>
+
+            <a href="#api-status"
+               class="nav-link"
+               data-page="api-status">
+                <span>⌘</span>
+                API Status
+            </a>
+
+            <a href="#settings"
+               class="nav-link"
+               data-page="settings">
+                <span>⚙</span>
+                Settings
+            </a>
+
         </nav>
 
-        <div class="sidebar-bottom">
-            <div class="connection-card">
-                <span class="status-dot"></span>
-                <div>
-                    <strong>Backend connection</strong>
-                    <small id="backend-status">Checking...</small>
-                </div>
+        <div class="sidebar-footer">
+            <div class="user-avatar">PM</div>
+
+            <div>
+                <strong>Admin Console</strong>
+                <span>Quantitative System</span>
             </div>
-            <small class="sidebar-version">PanamaMatrix · Java 21</small>
         </div>
+
     </aside>
+
+
+    <!-- ==========================================
+         MAIN CONTENT
+    =========================================== -->
 
     <main class="main-content">
 
-        <header class="topbar">
-            <div>
-                <div class="eyebrow">QUANTITATIVE TRADING WORKSPACE</div>
-                <h1>Pricing Dashboard</h1>
-                <p class="page-subtitle">
-                    Analyze options using the Black–Scholes pricing model.
+        <!-- TOP HEADER -->
+
+        <header class="top-header">
+
+            <div class="header-left">
+                <h1 id="page-title">Dashboard</h1>
+                <p>Quantitative pricing and system monitoring</p>
+            </div>
+
+            <div class="header-right">
+
+                <div class="market-indicator">
+                    <span class="status-dot online"></span>
+                    <span>Market Engine</span>
+                </div>
+
+                <div class="header-clock" id="current-time">
+                    --:--:--
+                </div>
+
+                <div class="header-avatar">PM</div>
+
+            </div>
+
+        </header>
+
+
+        <!-- ======================================
+             DASHBOARD PAGE
+        ======================================= -->
+
+        <section class="page-section active"
+                 id="dashboard"
+                 data-page-section="dashboard">
+
+            <div class="welcome-section">
+                <div>
+                    <h2>Quantitative Dashboard</h2>
+                    <p>
+                        Monitor options pricing, market data and
+                        off-heap memory performance.
+                    </p>
+                </div>
+
+                <span class="system-version">VERSION 1.0</span>
+            </div>
+
+
+            <!-- STATISTICS -->
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-label">Backend Status</div>
+                    <div class="stat-value" id="dashboard-backend">
+                        Checking...
+                    </div>
+                    <div class="stat-description">
+                        Spring Boot Application
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-label">Total Pricing Requests</div>
+                    <div class="stat-value" id="dashboard-pricing-count">
+                        0
+                    </div>
+                    <div class="stat-description">
+                        Current session
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-label">Off-Heap Memory</div>
+                    <div class="stat-value" id="dashboard-memory">
+                        --
+                    </div>
+                    <div class="stat-description">
+                        Memory utilization
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-label">Pricing Engine</div>
+                    <div class="stat-value" id="dashboard-engine">
+                        Black-Scholes
+                    </div>
+                    <div class="stat-description">
+                        Options pricing model
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- CHARTS -->
+
+            <div class="dashboard-grid">
+
+                <div class="panel chart-panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Pricing Analytics</h3>
+                            <p>Option pricing activity</p>
+                        </div>
+
+                        <span class="panel-tag">LIVE SESSION</span>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="pricingChart"></canvas>
+                    </div>
+
+                </div>
+
+
+                <div class="panel chart-panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Off-Heap Memory</h3>
+                            <p>Memory utilization</p>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="heapChart"></canvas>
+                    </div>
+
+                </div>
+
+
+                <div class="panel chart-panel full-width">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>System Activity</h3>
+                            <p>Frontend activity events</p>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="systemChart"></canvas>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- QUICK ACTIONS -->
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Quick Actions</h3>
+                        <p>Access important application modules</p>
+                    </div>
+                </div>
+
+                <div class="quick-actions">
+
+                    <button type="button"
+                            class="action-card"
+                            data-page-link="pricing">
+                        <span>◈</span>
+                        <strong>Options Pricing</strong>
+                        <small>Calculate CALL and PUT</small>
+                    </button>
+
+                    <button type="button"
+                            class="action-card"
+                            data-page-link="multi-stock">
+                        <span>▤</span>
+                        <strong>Multi-Stock</strong>
+                        <small>Calculate multiple instruments</small>
+                    </button>
+
+                    <button type="button"
+                            class="action-card"
+                            data-page-link="memory">
+                        <span>▣</span>
+                        <strong>Memory Manager</strong>
+                        <small>Manage off-heap storage</small>
+                    </button>
+
+                    <button type="button"
+                            class="action-card"
+                            data-page-link="market-data">
+                        <span>⌁</span>
+                        <strong>Market Data</strong>
+                        <small>View market data module</small>
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             SINGLE STOCK PRICING
+        ======================================= -->
+
+        <section class="page-section"
+                 id="pricing"
+                 data-page-section="pricing">
+
+            <div class="section-intro">
+                <h2>Options Pricing</h2>
+                <p>
+                    Calculate European option prices using
+                    the Black-Scholes mathematical model.
                 </p>
             </div>
 
-            <div class="topbar-right">
-                <div class="live-indicator">
-                    <span class="status-dot"></span>
-                    SYSTEM
+
+            <div class="content-grid">
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Pricing Parameters</h3>
+                            <p>Enter the option market parameters</p>
+                        </div>
+
+                        <span class="panel-tag">BLACK-SCHOLES</span>
+                    </div>
+
+
+                    <form id="pricing-form">
+
+                        <div class="form-grid">
+
+                            <div class="form-group">
+                                <label for="stock-price">
+                                    Stock Price (S)
+                                </label>
+
+                                <input
+                                        type="number"
+                                        id="stock-price"
+                                        step="0.01"
+                                        min="0.01"
+                                        placeholder="100"
+                                        required>
+                            </div>
+
+
+                            <div class="form-group">
+                                <label for="strike-price">
+                                    Strike Price (K)
+                                </label>
+
+                                <input
+                                        type="number"
+                                        id="strike-price"
+                                        step="0.01"
+                                        min="0.01"
+                                        placeholder="105"
+                                        required>
+                            </div>
+
+
+                            <div class="form-group">
+                                <label for="risk-free-rate">
+                                    Risk-Free Rate
+                                </label>
+
+                                <input
+                                        type="number"
+                                        id="risk-free-rate"
+                                        step="0.001"
+                                        min="0"
+                                        value="0.06"
+                                        required>
+
+                                <small>Example: 0.06 = 6%</small>
+                            </div>
+
+
+                            <div class="form-group">
+                                <label for="volatility">
+                                    Volatility (σ)
+                                </label>
+
+                                <input
+                                        type="number"
+                                        id="volatility"
+                                        step="0.01"
+                                        min="0.01"
+                                        value="0.20"
+                                        required>
+
+                                <small>Example: 0.20 = 20%</small>
+                            </div>
+
+
+                            <div class="form-group full-width">
+                                <label for="maturity">
+                                    Time to Maturity (Years)
+                                </label>
+
+                                <input
+                                        type="number"
+                                        id="maturity"
+                                        step="0.01"
+                                        min="0.01"
+                                        value="1"
+                                        required>
+                            </div>
+
+                        </div>
+
+
+                        <div class="form-actions">
+
+                            <button
+                                    type="submit"
+                                    id="calculate-call"
+                                    class="btn btn-primary">
+
+                                Calculate CALL
+
+                            </button>
+
+                            <button
+                                    type="button"
+                                    id="calculate-put"
+                                    class="btn btn-secondary">
+
+                                Calculate PUT
+
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                    <div id="pricing-error"
+                         class="message error"
+                         hidden
+                         role="alert"></div>
+
                 </div>
-                <div class="clock" id="current-time">--:--:--</div>
+
+
+                <!-- RESULT PANEL -->
+
+                <div class="panel result-panel"
+                     id="pricing-result"
+                     hidden>
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Pricing Result</h3>
+                            <p>Calculated option premium</p>
+                        </div>
+
+                        <span class="panel-tag">RESULT</span>
+                    </div>
+
+                    <div class="result-main">
+
+                        <span class="result-label">
+                            Option Price
+                        </span>
+
+                        <h2 id="result-price">₹0.00</h2>
+
+                        <span id="result-option-type"
+                              class="option-badge">
+                            CALL
+                        </span>
+
+                    </div>
+
+
+                    <div class="result-details">
+
+                        <div>
+                            <span>Status</span>
+                            <strong id="result-status">--</strong>
+                        </div>
+
+                        <div>
+                            <span>Execution Time</span>
+                            <strong id="result-execution-time">--</strong>
+                        </div>
+
+                    </div>
+
+                </div>
+
             </div>
-        </header>
 
-        <section class="stats-grid">
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>PRICING MODEL</span>
-                    <span class="stat-icon">⌁</span>
-                </div>
-                <strong>Black–Scholes</strong>
-                <small>European option valuation</small>
-            </article>
-
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>SUPPORTED EXCHANGES</span>
-                    <span class="stat-icon">◎</span>
-                </div>
-                <strong>03</strong>
-                <small>NSE · BSE · NASDAQ</small>
-            </article>
-
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>MEMORY ENGINE</span>
-                    <span class="stat-icon">▣</span>
-                </div>
-                <strong>Off-Heap</strong>
-                <small>Java Foreign Function & Memory API</small>
-            </article>
-
-            <article class="stat-card">
-                <div class="stat-heading">
-                    <span>BACKEND</span>
-                    <span class="stat-icon">⌘</span>
-                </div>
-                <strong id="backend-card-status">Checking</strong>
-                <small>Spring Boot REST API</small>
-            </article>
         </section>
 
-        <section class="content-grid" id="pricing">
 
-            <article class="panel pricing-panel">
+        <!-- ======================================
+             MULTI-STOCK TERMINAL
+        ======================================= -->
+
+        <section class="page-section"
+                 id="multi-stock"
+                 data-page-section="multi-stock">
+
+            <div class="section-intro">
+                <h2>Multi-Stock Pricing Terminal</h2>
+                <p>
+                    Fetch market prices and calculate option values
+                    for multiple stocks in one request.
+                </p>
+            </div>
+
+
+            <div class="panel">
+
                 <div class="panel-header">
+
                     <div>
-                        <div class="eyebrow">OPTION VALUATION</div>
-                        <h2>Single Stock Pricing</h2>
-                        <p>Calculate European Call and Put option prices.</p>
+                        <h3>Multi-Asset Configuration</h3>
+                        <p>Configure your instruments and pricing model</p>
                     </div>
-                    <span class="panel-tag">BLACK–SCHOLES</span>
+
+                    <span class="panel-tag">MULTI-ASSET</span>
+
                 </div>
 
-                <form id="pricing-form">
+
+                <form id="multi-stock-form">
 
                     <div class="form-grid">
-                        <div class="field">
-                            <label for="stock-price">Stock price (S)</label>
-                            <input id="stock-price" type="number"
-                                   min="0.000001" step="any"
-                                   value="150" required>
+
+                        <div class="form-group full-width">
+
+                            <label for="multi-symbols">
+                                Stock Symbols
+                            </label>
+
+                            <textarea
+                                    id="multi-symbols"
+                                    rows="3"
+                                    placeholder="AAPL, MSFT, NVDA"
+                                    required></textarea>
+
+                            <small>
+                                Separate symbols using commas, spaces
+                                or new lines.
+                            </small>
+
                         </div>
 
-                        <div class="field">
-                            <label for="strike-price">Strike price (K)</label>
-                            <input id="strike-price" type="number"
-                                   min="0.000001" step="any"
-                                   value="160" required>
+
+                        <div class="form-group">
+
+                            <label for="multi-exchange">
+                                Exchange
+                            </label>
+
+                            <select id="multi-exchange" required>
+                                <option value="NASDAQ" selected>
+                                    NASDAQ
+                                </option>
+
+                                <option value="NSE">
+                                    NSE
+                                </option>
+
+                                <option value="BSE">
+                                    BSE
+                                </option>
+                            </select>
+
                         </div>
 
-                        <div class="field">
-                            <label for="risk-free-rate">Risk-free rate (decimal)</label>
-                            <input id="risk-free-rate" type="number"
-                                   min="0" step="any"
-                                   value="0.06" required>
+
+                        <div class="form-group">
+
+                            <label for="multi-option-type">
+                                Option Type
+                            </label>
+
+                            <select id="multi-option-type" required>
+                                <option value="CALL">CALL</option>
+                                <option value="PUT">PUT</option>
+                            </select>
+
                         </div>
 
-                        <div class="field">
-                            <label for="volatility">Volatility (decimal)</label>
-                            <input id="volatility" type="number"
-                                   min="0.000001" step="any"
-                                   value="0.25" required>
+
+                        <div class="form-group">
+
+                            <label for="multi-strike">
+                                Strike Price (K)
+                            </label>
+
+                            <input
+                                    type="number"
+                                    id="multi-strike"
+                                    value="100"
+                                    min="0.01"
+                                    step="0.01"
+                                    required>
+
                         </div>
 
-                        <div class="field full-width">
-                            <label for="maturity">Time to maturity (years)</label>
-                            <input id="maturity" type="number"
-                                   min="0.000001" step="any"
-                                   value="1" required>
+
+                        <div class="form-group">
+
+                            <label for="multi-rate">
+                                Risk-Free Rate
+                            </label>
+
+                            <input
+                                    type="number"
+                                    id="multi-rate"
+                                    value="0.06"
+                                    min="0"
+                                    step="0.001"
+                                    required>
+
                         </div>
+
+
+                        <div class="form-group">
+
+                            <label for="multi-volatility">
+                                Volatility
+                            </label>
+
+                            <input
+                                    type="number"
+                                    id="multi-volatility"
+                                    value="0.20"
+                                    min="0.01"
+                                    step="0.01"
+                                    required>
+
+                        </div>
+
+
+                        <div class="form-group">
+
+                            <label for="multi-maturity">
+                                Maturity (Years)
+                            </label>
+
+                            <input
+                                    type="number"
+                                    id="multi-maturity"
+                                    value="1"
+                                    min="0.01"
+                                    step="0.01"
+                                    required>
+
+                        </div>
+
                     </div>
 
-                    <div class="button-row">
-                        <button type="button" class="btn btn-primary"
-                                id="calculate-call">
-                            Calculate CALL
+
+                    <div class="form-actions">
+
+                        <button
+                                type="submit"
+                                id="multi-calculate"
+                                class="btn btn-primary">
+
+                            Calculate Multiple Stocks
+
                         </button>
-                        <button type="button" class="btn btn-secondary"
-                                id="calculate-put">
-                            Calculate PUT
-                        </button>
+
                     </div>
 
                 </form>
 
-                <div id="pricing-error" class="message error-message"
-                     role="alert" hidden></div>
 
-                <div id="pricing-result" class="result-card" hidden>
-                    <div class="result-top">
-                        <span id="result-option-type">CALL OPTION</span>
-                        <span class="result-status" id="result-status">SUCCESS</span>
+                <div id="multi-error"
+                     class="message error"
+                     hidden
+                     role="alert"></div>
+
+            </div>
+
+
+            <!-- MULTI STOCK RESULTS -->
+
+            <div class="panel">
+
+                <div class="panel-header">
+
+                    <div>
+                        <h3>Pricing Results</h3>
+                        <p id="multi-summary">
+                            No pricing results available.
+                        </p>
                     </div>
-                    <div class="result-price" id="result-price">—</div>
-                    <div class="result-details">
-                        <div>
-                            <small>Execution time</small>
-                            <strong id="result-execution-time">—</strong>
-                        </div>
-                        <div>
-                            <small>Model</small>
-                            <strong>Black–Scholes</strong>
-                        </div>
+
+                    <button
+                            type="button"
+                            class="btn btn-secondary"
+                            onclick="PanamaPricing.exportMultiStockResults()">
+
+                        Export CSV
+
+                    </button>
+
+                </div>
+
+
+                <div class="table-wrapper"
+                     id="multi-results"
+                     hidden>
+
+                    <table class="data-table">
+
+                        <thead>
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Exchange</th>
+                            <th>Stock Price</th>
+                            <th>Option Type</th>
+                            <th>Option Price</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+
+                        <tbody>
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             MARKET DATA
+        ======================================= -->
+
+        <section class="page-section"
+                 id="market-data"
+                 data-page-section="market-data">
+
+            <div class="section-intro">
+                <h2>Market Data</h2>
+                <p>
+                    Market price integration and instrument information.
+                </p>
+            </div>
+
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-label">Data Provider</div>
+                    <div class="stat-value">Twelve Data</div>
+                    <div class="stat-description">
+                        External market data API
                     </div>
                 </div>
-            </article>
 
-            <article class="panel model-panel">
+                <div class="stat-card">
+                    <div class="stat-label">Supported Exchanges</div>
+                    <div class="stat-value">3</div>
+                    <div class="stat-description">
+                        NSE, BSE, NASDAQ
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-label">Price Cache</div>
+                    <div class="stat-value">60 sec</div>
+                    <div class="stat-description">
+                        Backend cache duration
+                    </div>
+                </div>
+
+            </div>
+
+
+            <div class="panel">
+
                 <div class="panel-header">
                     <div>
-                        <div class="eyebrow">MODEL REFERENCE</div>
-                        <h2>Black–Scholes Model</h2>
-                        <p>European option pricing equations.</p>
+                        <h3>Market Data Information</h3>
+                        <p>Provider and integration details</p>
                     </div>
                 </div>
 
-                <div class="formula-card">
-                    <span>CALL OPTION</span>
-                    <div class="formula">C = S N(d₁) − K e<sup>−rT</sup> N(d₂)</div>
+                <div class="information-list">
+
+                    <div>
+                        <span>Market Data Provider</span>
+                        <strong>Twelve Data</strong>
+                    </div>
+
+                    <div>
+                        <span>Supported Exchanges</span>
+                        <strong>NSE / BSE / NASDAQ</strong>
+                    </div>
+
+                    <div>
+                        <span>Integration</span>
+                        <strong>Spring Boot Backend</strong>
+                    </div>
+
+                    <div>
+                        <span>Price Retrieval</span>
+                        <strong>API + Cache</strong>
+                    </div>
+
                 </div>
 
-                <div class="formula-card">
-                    <span>PUT OPTION</span>
-                    <div class="formula">P = K e<sup>−rT</sup> N(−d₂) − S N(−d₁)</div>
-                </div>
+                <p class="notice">
+                    Market prices depend on the provider's subscription,
+                    API credits, exchange coverage and data delays.
+                    They are not guaranteed to be real-time streaming prices.
+                </p>
 
-                <div class="formula-card">
-                    <span>MODEL VARIABLES</span>
-                    <ul class="variable-list">
-                        <li><b>S</b> — Current stock price</li>
-                        <li><b>K</b> — Strike price</li>
-                        <li><b>r</b> — Risk-free interest rate</li>
-                        <li><b>σ</b> — Volatility</li>
-                        <li><b>T</b> — Time to maturity</li>
-                        <li><b>N(x)</b> — Standard normal CDF</li>
-                    </ul>
-                </div>
-            </article>
+            </div>
 
         </section>
 
-        <section class="panel multi-panel" id="multi-stock">
-            <div class="panel-header">
-                <div>
-                    <div class="eyebrow">PORTFOLIO ANALYTICS</div>
-                    <h2>Multi-Stock Pricing Terminal</h2>
-                    <p>Submit multiple stock symbols in a single pricing request.</p>
-                </div>
-                <span class="panel-tag">MULTI-ASSET</span>
+
+        <!-- ======================================
+             OFF-HEAP MEMORY
+        ======================================= -->
+
+        <section class="page-section"
+                 id="memory"
+                 data-page-section="memory">
+
+            <div class="section-intro">
+                <h2>Off-Heap Memory Manager</h2>
+                <p>
+                    Monitor and manage financial data stored outside
+                    the Java heap.
+                </p>
             </div>
 
-            <form id="multi-stock-form">
-                <div class="form-grid multi-form-grid">
 
-                    <div class="field">
-                        <label for="multi-symbols">Stock symbols</label>
-                        <input id="multi-symbols" type="text"
-                               placeholder="AAPL, MSFT, NVDA"
-                               value="AAPL,MSFT" required>
-                        <small>Separate symbols with commas.</small>
-                    </div>
+            <!-- MEMORY STATISTICS -->
 
-                    <div class="field">
-                        <label for="multi-exchange">Exchange</label>
-                        <select id="multi-exchange">
-                            <option value="NASDAQ">NASDAQ</option>
-                            <option value="NSE">NSE</option>
-                            <option value="BSE">BSE</option>
-                            <option value="BOTH">BOTH</option>
-                        </select>
-                    </div>
+            <div class="stats-grid">
 
-                    <div class="field">
-                        <label for="multi-option-type">Option type</label>
-                        <select id="multi-option-type">
-                            <option value="CALL">CALL</option>
-                            <option value="PUT">PUT</option>
-                        </select>
-                    </div>
-
-                    <div class="field">
-                        <label for="multi-strike">Strike price</label>
-                        <input id="multi-strike" type="number"
-                               min="0.000001" step="any"
-                               value="160" required>
-                    </div>
-
-                    <div class="field">
-                        <label for="multi-rate">Risk-free rate</label>
-                        <input id="multi-rate" type="number"
-                               min="0" step="any"
-                               value="0.06" required>
-                    </div>
-
-                    <div class="field">
-                        <label for="multi-volatility">Volatility</label>
-                        <input id="multi-volatility" type="number"
-                               min="0.000001" step="any"
-                               value="0.25" required>
-                    </div>
-
-                    <div class="field">
-                        <label for="multi-maturity">Maturity (years)</label>
-                        <input id="multi-maturity" type="number"
-                               min="0.000001" step="any"
-                               value="1" required>
+                <div class="stat-card">
+                    <div class="stat-label">Capacity</div>
+                    <div class="stat-value" id="memory-capacity">--</div>
+                    <div class="stat-description">
+                        Total storage capacity
                     </div>
                 </div>
 
-                <div class="button-row">
-                    <button class="btn btn-primary" type="submit"
-                            id="multi-calculate">
-                        Calculate Multiple Stocks
+                <div class="stat-card">
+                    <div class="stat-label">Stored Elements</div>
+                    <div class="stat-value" id="memory-stored">--</div>
+                    <div class="stat-description">
+                        Stored financial values
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-label">Allocated Bytes</div>
+                    <div class="stat-value" id="memory-bytes">--</div>
+                    <div class="stat-description">
+                        Allocated off-heap memory
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-label">Utilization</div>
+                    <div class="stat-value"
+                         id="memory-utilization">--</div>
+                    <div class="stat-description">
+                        Current memory usage
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- MEMORY PROGRESS -->
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Memory Utilization</h3>
+                        <p>Current off-heap storage usage</p>
+                    </div>
+
+                    <button type="button"
+                            id="refresh-memory"
+                            class="btn btn-secondary">
+                        Refresh
                     </button>
                 </div>
-            </form>
 
-            <div id="multi-error" class="message error-message"
-                 role="alert" hidden></div>
+                <div class="progress-track">
+                    <div class="progress-bar"
+                         id="memory-progress"
+                         style="width: 0%">
+                    </div>
+                </div>
 
-            <div id="multi-summary" class="multi-summary" hidden></div>
+                <p id="memory-progress-label">
+                    0% utilized
+                </p>
 
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                    <tr>
-                        <th>Symbol</th>
-                        <th>Exchange</th>
-                        <th>Stock price</th>
-                        <th>Option type</th>
-                        <th>Option price</th>
-                        <th>Status</th>
-                    </tr>
-                    </thead>
-                    <tbody id="multi-results">
-                    <tr>
-                        <td colspan="6" class="empty-state">
-                            Submit a multi-stock request to see results.
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
             </div>
+
+
+            <!-- MEMORY OPERATIONS -->
+
+            <div class="content-grid">
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Write Financial Data</h3>
+                            <p>Store a double value in off-heap memory</p>
+                        </div>
+                    </div>
+
+                    <form id="memory-write-form">
+
+                        <div class="form-group">
+                            <label for="write-index">Memory Index</label>
+
+                            <input
+                                    type="number"
+                                    id="write-index"
+                                    min="0"
+                                    placeholder="0"
+                                    required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="write-value">Value</label>
+
+                            <input
+                                    type="number"
+                                    id="write-value"
+                                    step="any"
+                                    placeholder="125.50"
+                                    required>
+                        </div>
+
+                        <button type="submit"
+                                id="write-button"
+                                class="btn btn-primary">
+                            Write Value
+                        </button>
+
+                    </form>
+
+                </div>
+
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Read Financial Data</h3>
+                            <p>Retrieve a value from off-heap memory</p>
+                        </div>
+                    </div>
+
+                    <form id="memory-read-form">
+
+                        <div class="form-group">
+                            <label for="read-index">Memory Index</label>
+
+                            <input
+                                    type="number"
+                                    id="read-index"
+                                    min="0"
+                                    placeholder="0"
+                                    required>
+                        </div>
+
+                        <button type="submit"
+                                id="read-button"
+                                class="btn btn-primary">
+                            Read Value
+                        </button>
+
+                    </form>
+
+                    <div id="memory-read-result"
+                         class="result-box"
+                         hidden>
+
+                        <span>Retrieved Value</span>
+
+                        <strong id="memory-read-value">--</strong>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- BATCH OPERATIONS -->
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Batch Memory Operations</h3>
+                        <p>Store multiple financial values</p>
+                    </div>
+                </div>
+
+                <form id="memory-batch-form">
+
+                    <div class="form-group">
+                        <label for="batch-values">
+                            Values (comma separated)
+                        </label>
+
+                        <textarea
+                                id="batch-values"
+                                rows="3"
+                                placeholder="100.5, 200.5, 300.5"
+                                required></textarea>
+                    </div>
+
+                    <button type="submit"
+                            id="batch-button"
+                            class="btn btn-primary">
+                        Store Batch
+                    </button>
+
+                </form>
+
+                <div class="form-actions">
+                    <button type="button"
+                            id="clear-memory"
+                            class="btn btn-danger">
+                        Clear Memory
+                    </button>
+                </div>
+
+                <div id="memory-message"
+                     class="message"
+                     hidden
+                     role="status"></div>
+
+                <div id="memory-available"></div>
+
+            </div>
+
+
+            <!-- MEMORY COUNTERS -->
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-label">Total Writes</div>
+                    <div class="stat-value" id="memory-writes">0</div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-label">Total Reads</div>
+                    <div class="stat-value" id="memory-reads">0</div>
+                </div>
+
+            </div>
+
         </section>
 
-        <footer class="footer">
-            <span>PanamaMatrix Quantitative Pricing Engine</span>
-            <span>Java 21 · Spring Boot · MySQL · Off-Heap Memory</span>
+
+        <!-- ======================================
+             JVM MONITORING
+        ======================================= -->
+
+        <section class="page-section"
+                 id="jvm"
+                 data-page-section="jvm">
+
+            <div class="section-intro">
+                <h2>JVM Monitoring</h2>
+                <p>
+                    Java Virtual Machine and application monitoring.
+                </p>
+            </div>
+
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Runtime Information</h3>
+                        <p>Application configuration</p>
+                    </div>
+                </div>
+
+                <div class="information-list">
+
+                    <div>
+                        <span>Backend Framework</span>
+                        <strong>Spring Boot</strong>
+                    </div>
+
+                    <div>
+                        <span>Programming Language</span>
+                        <strong>Java 21</strong>
+                    </div>
+
+                    <div>
+                        <span>Memory Technology</span>
+                        <strong>Foreign Function & Memory API</strong>
+                    </div>
+
+                    <div>
+                        <span>Pricing Algorithm</span>
+                        <strong>Black-Scholes</strong>
+                    </div>
+
+                    <div>
+                        <span>Database</span>
+                        <strong>MySQL</strong>
+                    </div>
+
+                </div>
+
+                <p class="notice">
+                    Detailed JVM heap, CPU and garbage collection metrics
+                    require a backend monitoring endpoint. This page
+                    displays configuration information only.
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             PRICING HISTORY
+        ======================================= -->
+
+        <section class="page-section"
+                 id="history"
+                 data-page-section="history">
+
+            <div class="section-intro">
+                <h2>Pricing History</h2>
+                <p>
+                    Historical pricing records and calculation activity.
+                </p>
+            </div>
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Pricing History</h3>
+                        <p>Historical records from the pricing engine</p>
+                    </div>
+                </div>
+
+                <div class="empty-state">
+                    <h3>History module</h3>
+                    <p>
+                        Connect this section to your pricing history
+                        API to display saved calculations.
+                    </p>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             API STATUS
+        ======================================= -->
+
+        <section class="page-section"
+                 id="api-status"
+                 data-page-section="api-status">
+
+            <div class="section-intro">
+                <h2>API Status</h2>
+                <p>
+                    Application backend and integration information.
+                </p>
+            </div>
+
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Backend Connectivity</h3>
+                        <p>Spring Boot application status</p>
+                    </div>
+                </div>
+
+                <div class="information-list">
+
+                    <div>
+                        <span>Backend</span>
+                        <strong id="api-backend-status">
+                            Checking...
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Pricing API</span>
+                        <strong>/api/pricing</strong>
+                    </div>
+
+                    <div>
+                        <span>Multi-Stock API</span>
+                        <strong>/api/pricing/multiple</strong>
+                    </div>
+
+                    <div>
+                        <span>Memory API</span>
+                        <strong>/api/memory</strong>
+                    </div>
+
+                    <div>
+                        <span>Market Data Provider</span>
+                        <strong>Twelve Data</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ======================================
+             SETTINGS
+        ======================================= -->
+
+        <section class="page-section"
+                 id="settings"
+                 data-page-section="settings">
+
+            <div class="section-intro">
+                <h2>Settings</h2>
+                <p>
+                    Application configuration and pricing defaults.
+                </p>
+            </div>
+
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Application Configuration</h3>
+                        <p>Current system configuration</p>
+                    </div>
+                </div>
+
+                <div class="information-list">
+
+                    <div>
+                        <span>Application</span>
+                        <strong>PanamaMatrix</strong>
+                    </div>
+
+                    <div>
+                        <span>Pricing Model</span>
+                        <strong>Black-Scholes</strong>
+                    </div>
+
+                    <div>
+                        <span>Default Risk-Free Rate</span>
+                        <strong>0.06</strong>
+                    </div>
+
+                    <div>
+                        <span>Supported Exchanges</span>
+                        <strong>NSE, BSE, NASDAQ</strong>
+                    </div>
+
+                    <div>
+                        <span>Market Data Provider</span>
+                        <strong>Twelve Data</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+
+        <footer class="main-footer">
+            <p>
+                PanamaMatrix Quantitative Pricing Engine
+                &copy; <span id="footer-year">2026</span>
+            </p>
+
+            <p>
+                Java 21 | Spring Boot | MySQL | Off-Heap Memory
+            </p>
         </footer>
 
     </main>
+
 </div>
 
-<script src="/js/dashboard.js" defer></script>
-<script src="/js/pricing.js" defer></script>
+
+<!-- ==========================================
+     JAVASCRIPT FILES
+=========================================== -->
+
+<script src="/js/dashboard.js"></script>
+<script src="/js/pricing.js"></script>
+<script src="/js/memory.js"></script>
+<script src="/js/charts.js"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const year = document.getElementById("footer-year");
+
+        if (year) {
+            year.textContent = new Date().getFullYear();
+        }
+    });
+</script>
 
 </body>
 </html>
