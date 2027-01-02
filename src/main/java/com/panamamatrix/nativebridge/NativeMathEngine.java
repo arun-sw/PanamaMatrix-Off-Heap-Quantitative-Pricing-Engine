@@ -81,18 +81,18 @@ public final class NativeMathEngine implements AutoCloseable {
         checkOpen();
         if (length < 0) throw new IllegalArgumentException("Element count must be non-negative");
         long bytes = (long) length * Float.BYTES;
-        validateDotInput(left, bytes);
-        validateDotInput(right, bytes);
+        validateNativeBuffer(left, bytes);
+        validateNativeBuffer(right, bytes);
         return length == 0 ? 0.0f : invokeDot(left, right, length);
     }
 
-    private static void validateDotInput(MemorySegment segment, long bytes) {
+    private static void validateNativeBuffer(MemorySegment segment, long bytes) {
         if (segment == null || !segment.isNative() || segment.byteSize() < bytes) {
             throw new IllegalArgumentException("Expected a native segment of sufficient size");
         }
-        if (!segment.scope().isAlive()) throw new IllegalStateException("Input segment is closed");
+        if (!segment.scope().isAlive()) throw new IllegalStateException("Native buffer is closed");
         if (!segment.isAccessibleBy(Thread.currentThread())) {
-            throw new IllegalArgumentException("Input segment is not accessible from this thread");
+            throw new IllegalArgumentException("Native buffer is not accessible from this thread");
         }
         if (bytes > 0 && (segment.address() == 0
                 || segment.address() % JAVA_FLOAT.byteAlignment() != 0)) {
@@ -116,12 +116,43 @@ public final class NativeMathEngine implements AutoCloseable {
         try (Arena arguments = Arena.ofConfined()) {
             MemorySegment a = arguments.allocateFrom(JAVA_FLOAT, input);
             MemorySegment output = arguments.allocate(JAVA_FLOAT, length);
-            try {
-                scale.invokeExact(a, output, length, factor);
-            } catch (Throwable failure) {
-                throw callFailed("panama_scale_f32", failure);
-            }
+            invokeScale(a, output, length, factor);
             return output.toArray(JAVA_FLOAT);
+        }
+    }
+
+    /**
+     * Scales the first {@code length} native-order floats directly into a
+     * caller-owned output buffer. Both buffers must be live and float-aligned;
+     * the output must be writable. Exact in-place scaling is supported, but
+     * partially overlapping ranges are rejected before any output is written.
+     * The caller retains ownership and must not close or mutate the buffers
+     * concurrently with this call.
+     */
+    public synchronized void scale(MemorySegment input, MemorySegment output, int length, float factor) {
+        checkOpen();
+        if (length < 0) throw new IllegalArgumentException("Element count must be non-negative");
+        long bytes = (long) length * Float.BYTES;
+        validateNativeBuffer(input, bytes);
+        validateNativeBuffer(output, bytes);
+        if (output.isReadOnly()) throw new IllegalArgumentException("Output buffer must be writable");
+        if (length == 0) return;
+
+        // Compare only the ranges actually read and written, not unused capacity.
+        var source = input.asSlice(0, bytes);
+        var destination = output.asSlice(0, bytes);
+        if (source.address() != destination.address()
+                && source.asOverlappingSlice(destination).isPresent()) {
+            throw new IllegalArgumentException("Partially overlapping buffers are not supported");
+        }
+        invokeScale(source, destination, length, factor);
+    }
+
+    private void invokeScale(MemorySegment input, MemorySegment output, int length, float factor) {
+        try {
+            scale.invokeExact(input, output, length, factor);
+        } catch (Throwable failure) {
+            throw callFailed("panama_scale_f32", failure);
         }
     }
 

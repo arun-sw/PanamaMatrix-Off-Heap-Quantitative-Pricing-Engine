@@ -27,6 +27,29 @@ with at least `count` native-order floats per input. The caller keeps ownership
 and must not modify or close the buffers during the call. The array overload
 still works and copies its input into native buffers.
 
+The native scale kernel also supports a zero-copy overload,
+`NativeMathEngine.scale(inputSegment, outputSegment, count, factor)`, for
+repeated batches without allocating a new array. The output buffer must be
+writable and have space for `count` floats; both buffers must be live,
+float-aligned native segments. Exact in-place scaling is supported, but
+partially overlapping used ranges are rejected. Only the first `count`
+floats are written. For example:
+
+```java
+try (var arena = java.lang.foreign.Arena.ofConfined();
+     var engine = new com.panamamatrix.nativebridge.NativeMathEngine(libraryPath)) {
+    var layout = java.lang.foreign.ValueLayout.JAVA_FLOAT;
+    var input = arena.allocateFrom(layout, 2f, -4f, 7f);
+    var output = arena.allocate(layout, 3);
+    engine.scale(input.asReadOnly(), output, 3, -2f);
+    // output contains -4f, 8f, -14f; input is unchanged.
+    engine.scale(output, output, 3, 0.5f); // exact in-place scaling
+}
+```
+
+As with native dot, the caller owns both buffers and must keep them alive
+and unmodified by other threads throughout the call.
+
 ## Dot product benchmark (JMH)
 
 The benchmark compares scalar Java, Java SIMD on arrays, and Java SIMD on

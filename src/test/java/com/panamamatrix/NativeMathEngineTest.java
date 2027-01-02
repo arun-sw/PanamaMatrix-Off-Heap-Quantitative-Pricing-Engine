@@ -164,6 +164,64 @@ class NativeMathEngineTest {
         }
     }
 
+    @Test
+    void nativeScaleWritesOnlyRequestedFloatsAndSupportsInPlaceScaling() {
+        try (var arena = Arena.ofConfined(); var engine = new NativeMathEngine(nativeLibrary())) {
+            var input = arena.allocateFrom(JAVA_FLOAT, 99f, 2f, -4f, 7f, 99f);
+            var output = arena.allocateFrom(JAVA_FLOAT, -999f, -999f, -999f, -999f, -999f);
+            var source = input.asSlice(Float.BYTES);
+            var destination = output.asSlice(Float.BYTES);
+            engine.scale(source.asReadOnly(), destination, 0, 2f);
+            assertArrayEquals(new float[]{-999f, -999f, -999f, -999f, -999f},
+                    output.toArray(JAVA_FLOAT));
+            engine.scale(source.asReadOnly(), destination, 3, -2f);
+            assertArrayEquals(new float[]{-999f, -4f, 8f, -14f, -999f}, output.toArray(JAVA_FLOAT));
+            assertArrayEquals(new float[]{99f, 2f, -4f, 7f, 99f}, input.toArray(JAVA_FLOAT));
+
+            engine.scale(destination.asReadOnly(), destination, 3, 0.5f);
+            assertArrayEquals(new float[]{-999f, -2f, 4f, -7f, -999f}, output.toArray(JAVA_FLOAT));
+
+            // Both views share an allocation but the two used ranges are disjoint.
+            var shared = arena.allocateFrom(JAVA_FLOAT, 2f, 3f, 0f, 0f);
+            engine.scale(shared, shared.asSlice(2L * Float.BYTES), 2, 2f);
+            assertArrayEquals(new float[]{2f, 3f, 4f, 6f}, shared.toArray(JAVA_FLOAT));
+        }
+    }
+
+    @Test
+    void nativeScaleRejectsUnsafeBuffersWithoutMutatingDestination() {
+        try (var arena = Arena.ofConfined(); var engine = new NativeMathEngine(nativeLibrary())) {
+            var input = arena.allocateFrom(JAVA_FLOAT, 2f, 3f, 4f, 5f);
+            var output = arena.allocateFrom(JAVA_FLOAT, -99f, -99f, -99f, -99f);
+            assertThrows(IllegalArgumentException.class, () -> engine.scale(input, output, -1, 2f));
+            assertThrows(IllegalArgumentException.class, () -> engine.scale(input, output, 5, 2f));
+            assertThrows(IllegalArgumentException.class, () -> engine.scale(null, output, 1, 2f));
+            assertThrows(IllegalArgumentException.class, () -> engine.scale(input, null, 1, 2f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.scale(input, output.asReadOnly(), 1, 2f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.scale(input, output.asSlice(1), 1, 2f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.scale(MemorySegment.ofArray(new float[4]), output, 1, 2f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.scale(input, MemorySegment.ofArray(new float[4]), 1, 2f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.scale(input, input.asSlice(Float.BYTES), 3, 2f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.scale(input.asSlice(Float.BYTES), input, 3, 2f));
+            MemorySegment closed;
+            try (var other = Arena.ofConfined()) {
+                closed = other.allocate(JAVA_FLOAT, 4);
+            }
+            assertThrows(IllegalStateException.class, () -> engine.scale(input, closed, 1, 2f));
+            assertArrayEquals(new float[]{2f, 3f, 4f, 5f}, input.toArray(JAVA_FLOAT));
+            assertArrayEquals(new float[]{-99f, -99f, -99f, -99f}, output.toArray(JAVA_FLOAT));
+
+            engine.close();
+            assertThrows(IllegalStateException.class, () -> engine.scale(input, output, 1, 2f));
+        }
+    }
+
     private static Path nativeLibrary() {
         String path = System.getProperty("panama.native.path");
         assumeTrue(path != null && !path.isBlank(), "Set -Dpanama.native.path to run the C integration tests");
